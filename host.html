@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>クイズ大会（テレビ用）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/* 1rem = 画面幅の1%（16:9基準）。どのテレビでも同じ見え方になる */
+html{font-size:min(1vw,1.7778vh)}
+:root{--board:#1f4438;--deep:#18372d;--chalk:#f6f4e8;--dim:#a9c2b6;--yellow:#ffdc6b;--pink:#ff9e9e;--blue:#9ed2ff;--red:#ff5a4d;--wood:#a9774a;--wood2:#7c5230}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;background:var(--board);color:var(--chalk);font:700 1.8rem/1.45 "Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDPGothic",sans-serif;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:.25rem solid var(--yellow);outline-offset:.15rem}
+#stage{flex:1;min-height:0;padding:2.2rem 3.2rem 1.6rem;display:flex;flex-direction:column;gap:1.4rem}
+#bar{flex:none;height:4.4rem;display:flex;align-items:center;gap:.8rem;padding:0 1.6rem;background:var(--wood);border-top:.45rem solid var(--wood2);color:#2a1a0c;font-size:1.25rem}
+#bar button{height:2.7rem;padding:0 1.1rem;border:0;border-radius:.4rem;background:#c99a6c;white-space:nowrap}
+#bar button:hover{background:#dcb189}
+#bar #next{background:var(--chalk);font-weight:900;padding:0 1.8rem;margin-left:auto}
+#bar #next:hover{background:#fff}
+#bar button:disabled{opacity:.45;cursor:default}
+#hint{font-size:1.05rem}
+h1{font-size:5rem;line-height:1.2;font-weight:900;margin:0}
+.head{display:flex;align-items:center;gap:1.6rem;font-size:2rem;color:var(--yellow);font-weight:900}
+.head .pt{color:var(--chalk);font-size:1.7rem}
+#timer{margin-left:auto;min-width:6rem;text-align:right;font-size:4rem;line-height:1;color:var(--chalk);font-variant-numeric:tabular-nums}
+#timer.hurry{color:var(--red)}
+.qt{font-size:3.6rem;line-height:1.35;font-weight:900;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.qt.long{font-size:2.6rem}
+.body{flex:1;min-height:0;display:flex;gap:2.4rem}
+.body>.pic{flex:0 1 46%;min-width:0;display:grid;place-items:center}
+.pic img{max-width:100%;max-height:100%;object-fit:contain;border:.5rem solid #fff}
+.pic{min-height:0;overflow:hidden}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:1.2rem}
+.main>*{zoom:var(--z,1)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem 1.8rem}
+.haspic .opts{grid-template-columns:1fr}
+.opt{display:flex;align-items:center;gap:1.2rem;min-height:6.4rem;padding:.6rem 1.4rem;border:.25rem solid var(--dim);border-radius:.6rem;font-size:2.5rem;line-height:1.25;position:relative}
+.haspic .opt{min-height:4.6rem;font-size:2rem}
+.opt>i{flex:none;font-style:normal;font-weight:900;color:var(--yellow)}
+.opt>span{flex:1;overflow-wrap:anywhere}
+.opt .who{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:flex-end;max-width:55%}
+.opt.right{border-color:var(--red);background:#ffffff1c}
+.opt.right>i{outline:.35rem solid var(--red);outline-offset:.3rem;border-radius:50%;width:3rem;height:3rem;display:grid;place-items:center}
+.wrong{opacity:.4}
+.ox .opt{flex-direction:column;justify-content:center;gap:.8rem;font-size:8rem;min-height:14rem;line-height:1;font-weight:900}
+.haspic .ox{grid-template-columns:1fr 1fr}
+.ox .opt>span{flex:none}.ox .opt .who{max-width:none;justify-content:center}.ox .who:empty{display:none}
+.chip{border:0;padding:.15rem .9rem;border-radius:.35rem;background:var(--chalk);color:var(--deep);font-size:1.45rem;font-weight:900;line-height:1.5}
+.chip.ng{opacity:.5;text-decoration:line-through}.chip.ok{background:var(--yellow)}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;min-height:3.2rem}
+.tag{padding:.2rem 1.1rem;border:.16rem dashed var(--dim);border-radius:.35rem;font-size:1.6rem;color:var(--dim)}
+.tag.in{border:.16rem solid var(--yellow);background:var(--yellow);color:var(--deep);font-weight:900}
+.judge{display:flex;gap:1.2rem}.judge .chip{font-size:2.2rem;padding:.5rem 1.6rem}
+.many .tiles{grid-template-columns:repeat(5,1fr);gap:.7rem}.many .tile{padding:.4rem .9rem}.many .tile b{font-size:1.75rem}.many .tile small{font-size:1.15rem}
+.many .opt{min-height:4.2rem;font-size:2rem}.many .main{gap:.8rem}.many .opts{gap:.7rem 1.4rem}.many .ox .opt{font-size:7rem}
+.many .haspic .tiles{grid-template-columns:repeat(3,1fr);gap:.5rem}.many .haspic .tile{padding:.2rem .7rem}.many .haspic .tile b{font-size:1.45rem}.many .haspic .opt{min-height:3rem;font-size:1.6rem;padding-block:.3rem}
+.many .strip{gap:.4rem;min-height:2.6rem}.many .tag{font-size:1.25rem;padding:.1rem .7rem}.many .row{font-size:1.9rem;padding-block:.15rem}.many .rank{gap:.3rem}.many .chip{font-size:1.25rem}.many .judge .chip{font-size:2.2rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));gap:1rem}
+.tile{display:flex;flex-direction:column;text-align:left;padding:.8rem 1.3rem;border:.2rem solid var(--dim);border-radius:.6rem;background:none;min-width:0}
+.tile small{font-size:1.35rem;color:var(--dim)}
+.tile b{font-size:2.5rem;line-height:1.25;overflow-wrap:anywhere;font-weight:900}
+.tile.ok{background:var(--yellow);border-color:var(--yellow);color:var(--deep)}.tile.ok small{color:var(--deep)}
+.tile.ng{opacity:.5}
+.ans{display:flex;align-items:baseline;gap:1.6rem;font-size:4.2rem;line-height:1.25;font-weight:900;color:var(--yellow);overflow-wrap:anywhere}
+.ans.long{font-size:2.8rem}
+.ans small{flex:none;font-size:2rem;color:var(--chalk)}
+.note{font-size:1.9rem;margin:0;white-space:pre-wrap}
+.lobby{flex:1;display:flex;gap:3.6rem;min-height:0}
+.lobby .l{flex:none;width:32rem;display:flex;flex-direction:column;justify-content:center;gap:1rem;text-align:center}
+.qr{background:#fff;padding:1.4rem;border-radius:.6rem;align-self:center;line-height:0}
+.qr svg{width:26rem;height:26rem}
+.url{font-size:1.2rem;color:var(--dim);overflow-wrap:anywhere}
+.lobby .r{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1.8rem}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;align-content:start}
+.name{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.6rem .6rem .6rem 1.2rem;border-bottom:.2rem solid var(--dim);font-size:2.2rem;font-weight:900}
+.name.offl{color:var(--dim)}
+.name button{border:0;background:none;color:var(--dim);font-size:1.4rem;padding:.4rem .7rem}
+.name button:hover{color:var(--pink)}
+.rank{display:grid;gap:.6rem;flex:1;align-content:center}
+.row{display:grid;grid-template-columns:6rem 1fr auto;align-items:center;gap:1rem;padding:.35rem 1.4rem;border-bottom:.15rem solid #ffffff30;font-size:2.4rem;font-weight:900}
+.row i{font-style:normal;color:var(--yellow)}
+.row button{border:0;background:none;padding:0 .5rem;font-weight:900;font-variant-numeric:tabular-nums}
+.rank.few .row{font-size:3.4rem;padding-block:.8rem}
+.podium{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1.8rem;text-align:center}
+.pod{font-size:3.6rem;font-weight:900}.pod b{color:var(--yellow);margin-right:2rem}
+.pod.first{font-size:7rem;line-height:1.2;color:var(--yellow)}
+.pod.wait{color:var(--dim)}
+.setup{background:var(--yellow);color:var(--deep);padding:.8rem 1.4rem;border-radius:.5rem;font-size:1.35rem;line-height:1.5}
+.setup a{color:inherit}
+.turn{font-size:4rem;font-weight:900;color:var(--yellow)}
+#modal{position:fixed;inset:0;background:#0f241de6;display:grid;place-items:center;text-align:center}
+#modal[hidden]{display:none}
+.pop{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="bar">
+  <button id="back">← 戻る</button><button id="rankb">順位</button><button id="qrb">QR</button><button id="snd">音 ON</button><button id="full">全画面</button><button id="reset">最初から</button><a id="edit" href="edit.html" style="color:inherit">問題を編集</a>
+  <span id="hint"></span><button id="next"></button>
+</div>
+<div id="modal" hidden></div>
+<script src="config.js"></script>
+<script src="lib.js"></script>
+<script src="common.js"></script>
+<script>
+const SAVE = "quiz-host", stage = $("#stage");
+const newGame = () => ({ room: randomId(6), phase: "lobby", idx: 0, points: {}, marks: {}, adj: {}, perm: {}, endsAt: 0, step: 0 });
+let g = store.get(SAVE) || newGame();
+let quiz = [], teams = {}, answers = {}, offAns = null, ansKey = "", offTeams = null, stageKey = "", sound = true, lastTick = 0, saveFail = "";
+
+const base = () => `rooms/${g.room}`;
+const Q = () => quiz[g.idx];
+const qk = () => `q${g.idx}`;
+const ids = () => Object.keys(teams).sort((a, b) => (teams[a].joined || 0) - (teams[b].joined || 0));
+const shown = () => { const q = Q(); return q.type === "order" ? g.perm[qk()].map(i => q.options[i]) : q.options || []; };
+const joinUrl = () => new URL(`index.html?r=${g.room}`, location.href).href.replace("/index.html?", "/?").replace(/^(file:.*)\/\?/, "$1/index.html?");
+const score = id => Object.values(g.points).reduce((s, o) => s + (o[id] || 0), 0) + (g.adj[id] || 0);
+const ranked = () => {
+  const l = ids().map(id => ({ id, name: teams[id].name, s: score(id) })).sort((a, b) => b.s - a.s);
+  l.forEach(x => x.r = 1 + l.filter(y => y.s > x.s).length);
+  return l;
+};
+// 自動採点に、司会の手動判定を上書きしたもの
+const verdict = () => ({ ...judge(Q(), answers, g.perm[qk()]), ...(g.marks[qk()] || {}) });
+const buzzOrder = () => Object.keys(answers).filter(id => teams[id]).sort((a, b) => answers[a].t - answers[b].t);
+const buzzCur = () => buzzOrder().find(id => g.marks[qk()]?.[id] === undefined) || null;
+
+// ---- 効果音 ----
+let ac;
+function beep(notes, type = "triangle") {
+  if (!sound) return;
+  try {
+    ac ||= new AudioContext(); ac.resume();
+    notes.forEach(([f, at, len]) => {
+      const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + at;
+      o.type = type; o.frequency.value = f; o.connect(v).connect(ac.destination);
+      v.gain.setValueAtTime(.2, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
+      o.start(t); o.stop(t + len);
+    });
+  } catch { }
+}
+const SE = {
+  open: () => beep([[523, 0, .15], [784, .14, .35]]),
+  close: () => beep([[330, 0, .4]], "square"),
+  reveal: () => beep([[659, 0, .15], [784, .13, .15], [988, .26, .15], [1319, .39, .6]]),
+  tick: () => beep([[880, 0, .08]]),
+  buzz: () => beep([[988, 0, .12], [1319, .1, .5]], "square"),
+  ng: () => beep([[160, 0, .25], [160, .3, .5]], "sawtooth"),
+};
+
+// ---- 送信・保存 ----
+function publish() {
+  store.set(SAVE, g);
+  const l = ranked(), s = { phase: g.phase, no: g.idx + 1, scores: {}, ranks: {} };
+  l.forEach(x => { s.scores[x.id] = x.s; s.ranks[x.id] = x.r; });
+  if (["question", "closed", "reveal"].includes(g.phase)) {
+    const q = Q();
+    s.q = { type: q.type, text: q.text, points: q.points, photo: !!q.img, unit: q.unit || "", options: shown() };
+    if (g.phase === "question") s.open = qk();
+    if (q.type === "buzz") {
+      s.buzz = { cur: buzzCur(), out: {} };
+      for (const [id, ok] of Object.entries(g.marks[qk()] || {})) if (!ok) s.buzz.out[id] = true;
+    }
+    if (g.phase === "reveal") {
+      s.result = { points: q.points, ok: {} };
+      for (const [id, ok] of Object.entries(verdict())) if (ok) s.result.ok[id] = true;
+    }
+  }
+  if (g.phase === "final") s.done = g.step >= finalSteps();
+  db.set(`${base()}/state`, s).then(() => { if (saveFail) { saveFail = ""; stageKey = ""; render(); } }, e => {
+    saveFail = "データベースに書き込めません。config.js のURLと、Firebaseの「ルール」を確認してください。";
+    stageKey = ""; render();
+  });
+}
+function watch() {
+  offTeams?.();
+  offTeams = db.on(`${base()}/teams`, t => {
+    const before = JSON.stringify(ids());
+    teams = {};
+    for (const [id, x] of Object.entries(t || {})) if (x?.name) teams[id] = x;
+    if (before !== JSON.stringify(ids()) && g.phase !== "lobby") publish();
+    render();
+  });
+}
+function watchAnswers() {
+  const k = g.phase === "lobby" || g.phase === "final" ? "" : `${base()}/answers/${qk()}`;
+  if (k === ansKey) return;
+  offAns?.(); offAns = null; ansKey = k; answers = {};
+  if (k) offAns = db.on(k, a => {
+    const n = Object.keys(a || {}).length, was = Object.keys(answers).length;
+    answers = a || {};
+    if (g.phase === "question") {
+      if (Q().type === "buzz") { if (n && !was) { SE.buzz(); } publish(); }
+      else if (n > was) SE.tick();
+    } else if (g.phase === "reveal") { settle(); publish(); }
+    render();
+  });
+}
+function settle() { // この問題の得点を確定
+  const p = {};
+  for (const [id, ok] of Object.entries(verdict())) if (ok) p[id] = Number(Q().points) || 0;
+  g.points[qk()] = p;
+}
+
+// ---- 進行 ----
+const finalSteps = () => Math.min(3, new Set(ranked().map(x => x.r)).size);
+async function startQuestion(i) {
+  g.idx = i;
+  delete g.points[qk()]; delete g.marks[qk()];
+  const q = Q();
+  if (q.type === "order") {
+    let p; const n = q.options.map((_, j) => j);
+    do { p = [...n]; for (let j = p.length - 1; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [p[j], p[r]] = [p[r], p[j]]; } } while (p.length > 1 && same(p, n));
+    g.perm[qk()] = p;
+  }
+  await db.set(`${base()}/answers/${qk()}`, null).catch(() => { });
+  openAnswers();
+}
+function openAnswers() {
+  const s = Number(Q().seconds) || 0;
+  g.endsAt = s ? Date.now() + s * 1000 : 0;
+  lastTick = 0; go("question"); SE.open();
+}
+function go(phase) { g.phase = phase; watchAnswers(); publish(); render(); }
+function closeAnswers() { go("closed"); SE.close(); }
+function reveal() { settle(); go("reveal"); SE.reveal(); }
+
+// 共有中の問題は、スタートした瞬間の内容で固定する
+let stale = false;
+async function refresh() {
+  const r = await latestQuiz();
+  if (r.quiz.length) quiz = r.quiz;
+  stale = !r.fresh;
+}
+let busy = false;
+async function next() {
+  if (busy || !$("#modal").hidden) return;
+  busy = true;
+  try {
+    if (g.phase === "lobby") { if (ids().length && quiz.length) { await refresh(); await startQuestion(0); } }
+    else if (g.phase === "question") Q().type === "buzz" ? reveal() : closeAnswers();
+    else if (g.phase === "closed") reveal();
+    else if (g.phase === "reveal" || g.phase === "ranking") {
+      if (g.idx + 1 < quiz.length) await startQuestion(g.idx + 1);
+      else { g.step = 0; go("final"); }
+    } else if (g.phase === "final" && g.step < finalSteps()) { g.step++; publish(); render(); SE.reveal(); }
+  } finally { busy = false; }
+}
+function back() {
+  if (g.phase === "question") {
+    if (g.idx === 0) go("lobby"); else { g.idx--; go("reveal"); }
+  } else if (g.phase === "closed") openAnswers();
+  else if (g.phase === "reveal") { delete g.points[qk()]; Q().type === "buzz" ? (delete g.marks[qk()], openAnswers()) : go("closed"); }
+  else if (g.phase === "ranking") go("reveal");
+  else if (g.phase === "final") { if (g.step) { g.step--; publish(); render(); } else go("reveal"); }
+}
+function mark(id, ok) {
+  (g.marks[qk()] ??= {})[id] = ok;
+  if (g.phase === "reveal") settle();
+  publish(); render();
+}
+
+// ---- 表示 ----
+const qrSvg = () => { const q = qrcode(0, "M"); q.addData(joinUrl()); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div>`; };
+// 並べ替え・複数選択は、チームの回答と見比べられるように記号を付ける
+const right = q => q.type === "multi" ? [...q.correct].sort((a, b) => a - b).map(i => `${MARK[i]} ${q.options[i]}`).join("・")
+  : q.type === "order" ? q.options.map((o, i) => `${MARK[g.perm[qk()].indexOf(i)]} ${o}`).join(" → ") : correctText(q);
+const pic = src => src ? `<div class="pic"><img src="${src}" alt=""></div>` : "";
+
+function render() {
+  if (!quiz.length) return;
+  const k = [g.phase, g.idx, g.step, g.room].join();
+  if (k !== stageKey) { stageKey = k; stage.innerHTML = frame(); }
+  document.body.classList.toggle("many", ids().length > 5);
+  live(); fit(); bar();
+}
+function frame() {
+  if (g.phase === "lobby") return `
+    <div class="lobby"><div class="l"><div>スマホのカメラで読み取って参加</div>${qrSvg()}<div class="url">${esc(joinUrl())}</div></div>
+    <div class="r"><h1>${esc(QUIZ_TITLE)}</h1>${warn()}${stale ? `<div class="setup">共有中の最新の問題を読み込めませんでした。このPCに残っている問題を使います。</div>` : ""}<div id="live" style="display:contents"></div></div></div>`;
+  if (g.phase === "ranking") return `<h1 style="font-size:3.6rem">ただいまの順位</h1><div id="live" style="display:contents"></div>`;
+  if (g.phase === "final") return `<h1 style="text-align:center">結果発表</h1><div id="live" style="display:contents"></div>`;
+  const q = Q(), img = g.phase === "reveal" ? q.ansImg || q.img : q.img;
+  return `<div class="head"><span>第${g.idx + 1}問</span><span class="pt">${q.points}点</span><span class="pt">${g.idx + 1} / ${quiz.length}</span><span id="timer"></span></div>
+    <p class="qt ${q.text.length > 45 || (img && q.text.length > 32) ? "long" : ""}">${esc(q.text)}</p>
+    <div class="body ${img ? "haspic" : ""}">${pic(img)}<div class="main" id="live"></div></div><div class="strip" id="strip"></div>`;
+}
+const warn = () => saveFail ? `<div class="setup">${saveFail}</div>` : DEMO ? `<div class="setup">お試しモード（このPCの中だけで動きます）。スマホの代わりに <a href="${esc(joinUrl())}" target="_blank">回答画面を別タブで開く</a><br>スマホをつなぐには、README の手順で config.js を設定してください。</div>` : "";
+
+function live() {
+  const el = $("#live"), v = Q() ? verdict() : {}, p = g.phase;
+  if (p === "lobby") {
+    const l = ids();
+    el.innerHTML = l.length ? `<div>${l.length}チーム参加中</div><div class="names">${l.map(id => `<div class="name ${teams[id].online ? "" : "offl"}"><span>${esc(teams[id].name)}${teams[id].online ? "" : "（切断中）"}</span><button data-del="${id}" aria-label="${esc(teams[id].name)}を削除">✕</button></div>`).join("")}</div>`
+      : `<div>参加を待っています。チームで1台、代表の方が読み取ってください。</div>`;
+    return;
+  }
+  if (p === "ranking" || (p === "final" && g.step >= finalSteps() && ranked().length > 3)) {
+    const l = ranked();
+    el.innerHTML = `<div class="rank ${l.length <= 6 ? "few" : ""}">${l.map(x => `<div class="row"><i>${x.r}位</i><span>${esc(x.name)}</span><button data-adj="${x.id}" title="押すと点数を直せます">${x.s}点</button></div>`).join("")}</div>`;
+    return;
+  }
+  if (p === "final") {
+    const l = ranked(), rs = [...new Set(l.map(x => x.r))].slice(0, finalSteps());
+    el.innerHTML = `<div class="podium">${rs.map((r, i) => {
+      const open = g.step >= rs.length - i, w = l.filter(x => x.r === r);
+      return `<div class="pod ${open ? (i ? "" : "first") : "wait"} ${g.step === rs.length - i ? "pop" : ""}">${open ? `<b>${r}位</b>${w.map(x => esc(x.name)).join("・")}　${w[0].s}点` : `${r}位　？？？`}</div>`;
+    }).join("")}</div>`;
+    return;
+  }
+
+  const q = Q(), opts = shown(), strip = $("#strip"), rev = p === "reveal";
+  const cls = id => rev ? (v[id] ? "ok" : "ng") : "";
+  const chips = f => p === "question" ? "" : `<span class="who">${ids().filter(id => answers[id] && f(answers[id].v)).map(id => `<button class="chip ${cls(id)}" data-tog="${id}">${esc(teams[id].name)}</button>`).join("")}</span>`;
+  let h = "";
+  if (rev && !["choice", "ox"].includes(q.type)) h += `<div class="ans pop ${right(q).length > 22 ? "long" : ""}"><small>正解</small>${esc(right(q))}</div>`;
+  if (q.type === "choice" || (q.type === "multi" || q.type === "order") && p !== "reveal") {
+    h += `<div class="opts">${opts.map((o, i) => { const r = q.correct?.includes(i); return `<div class="opt ${rev ? (r ? "right" : "wrong") : ""}"><i>${MARK[i]}</i><span>${esc(o)}</span>${q.type === "choice" ? chips(a => a === i) : ""}</div>`; }).join("")}</div>`;
+  } else if (q.type === "ox") {
+    h += `<div class="opts ox">${["o", "x"].map(o => `<div class="opt ${rev ? (q.answer === o ? "right" : "wrong") : ""}"><span>${o === "o" ? "○" : "×"}</span>${chips(a => a === o)}</div>`).join("")}</div>`;
+  } else if (q.type === "buzz" && !rev) {
+    const c = buzzCur();
+    h += c ? `<div class="turn pop">${esc(teams[c].name)}　答えをどうぞ！</div><div class="judge"><button class="chip ok" data-buzz="1">○ 正解にする</button><button class="chip" data-buzz="0">× まちがい → 次のチームへ</button></div>`
+      : `<div class="turn">わかったらボタンを押してください！</div>`;
+  } else if (p === "question") h += `<div style="font-size:2.4rem">スマホで${q.type === "text" ? "文字" : "数字"}を入力してください</div>`;
+  if (p !== "question" && !["choice", "ox"].includes(q.type)) {
+    const l = q.type === "buzz" ? buzzOrder() : ids();
+    h += `<div class="tiles">${l.map(id => `<button class="tile ${cls(id)}" data-tog="${id}"><small>${esc(teams[id].name)}</small><b>${q.type === "buzz" ? (v[id] ? "正解" : "―") : esc(showAnswer(q.type, answers[id]?.v, opts, q.unit) || "回答なし")}</b></button>`).join("")}</div>`;
+  }
+  if (rev && q.note) h += `<p class="note">${esc(q.note)}</p>`;
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+
+  if (p === "question") strip.innerHTML = q.type === "buzz"
+    ? buzzOrder().map((id, i) => `<span class="tag ${g.marks[qk()]?.[id] === false ? "" : "in"}">${i + 1}. ${esc(teams[id].name)}${g.marks[qk()]?.[id] === false ? " ×" : ""}</span>`).join("")
+    : ids().map(id => `<span class="tag ${answers[id] ? "in" : ""}">${esc(teams[id].name)}${answers[id] ? " 済" : ""}</span>`).join("");
+  else if (rev) {
+    const w = ids().filter(id => v[id]);
+    strip.innerHTML = w.length ? w.map(id => `<span class="tag in pop">${esc(teams[id].name)} +${q.points}</span>`).join("") : `<span>正解チームなし</span>`;
+  } else {
+    const no = ids().filter(id => !answers[id]);
+    strip.innerHTML = ["choice", "ox"].includes(q.type) && no.length ? `<span style="color:var(--dim)">回答なし：${no.map(id => esc(teams[id].name)).join("、")}</span>` : "";
+  }
+}
+// 入りきらないときは、収まるまで少しずつ縮める
+function fit() {
+  const m = $(".main"); if (!m) return;
+  for (let z = 100; z >= 40; z -= 4) { m.style.setProperty("--z", z / 100); if (m.scrollHeight <= m.clientHeight + 1) break; }
+}
+addEventListener("resize", fit);
+function bar() {
+  const p = g.phase, last = g.idx + 1 >= quiz.length, n = ids().length, a = ids().filter(id => answers[id]).length;
+  $("#next").textContent = {
+    lobby: n ? `この${n}チームでスタート` : "参加を待っています",
+    question: Q()?.type === "buzz" ? "正解を表示" : "回答を締め切る", closed: "正解を発表",
+    reveal: last ? "最終結果へ" : "次の問題へ", ranking: last ? "最終結果へ" : "次の問題へ",
+    final: g.step < finalSteps() ? "次の順位を発表" : "おしまい",
+  }[p];
+  $("#next").disabled = p === "lobby" && !n || p === "final" && g.step >= finalSteps();
+  $("#back").disabled = p === "lobby";
+  $("#rankb").hidden = !["reveal", "ranking"].includes(p);
+  $("#edit").hidden = p !== "lobby";
+  $("#hint").textContent = p === "question" && Q().type !== "buzz" ? (a === n ? "全チーム回答済み" : `回答 ${a} / ${n}`) : p === "closed" || p === "reveal" ? "チーム名を押すと正誤を変更" : "";
+}
+
+setInterval(() => {
+  const el = $("#timer"); if (!el) return;
+  if (g.phase !== "question" || !g.endsAt || (Q().type === "buzz" && buzzCur())) { el.textContent = ""; return; }
+  const s = Math.max(0, Math.ceil((g.endsAt - Date.now()) / 1000));
+  el.textContent = s; el.classList.toggle("hurry", s <= 5);
+  if (s <= 5 && s > 0 && s !== lastTick) { lastTick = s; SE.tick(); }
+  if (s === 0) { if (Q().type === "buzz") g.endsAt = 0; else closeAnswers(); }
+}, 150);
+
+// ---- 操作 ----
+stage.addEventListener("click", e => {
+  const t = e.target.closest("[data-del],[data-tog],[data-buzz],[data-adj]"); if (!t) return;
+  const d = t.dataset;
+  if (d.del) { if (confirm(`「${teams[d.del].name}」を参加チームから外しますか？`)) db.set(`${base()}/teams/${d.del}`, null); }
+  else if (d.tog) mark(d.tog, !verdict()[d.tog]);
+  else if (d.buzz) { const c = buzzCur(); if (!c) return; mark(c, d.buzz === "1"); if (d.buzz === "1") reveal(); else SE.ng(); }
+  else if (d.adj) {
+    const s = prompt(`「${teams[d.adj].name}」の合計点`, score(d.adj)), n = toNum(s);
+    if (s !== null && !isNaN(n)) { g.adj[d.adj] = (g.adj[d.adj] || 0) + n - score(d.adj); publish(); render(); }
+  }
+});
+$("#next").onclick = next;
+$("#back").onclick = back;
+$("#rankb").onclick = () => go(g.phase === "ranking" ? "reveal" : "ranking");
+$("#qrb").onclick = () => { $("#modal").innerHTML = `<div>${qrSvg()}<p>スマホのカメラで読み取って参加</p></div>`; $("#modal").hidden = false; };
+$("#modal").onclick = () => $("#modal").hidden = true;
+$("#snd").onclick = e => { sound = !sound; e.target.textContent = sound ? "音 ON" : "音 OFF"; };
+$("#full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("#reset").onclick = () => {
+  if (!confirm("チームと点数を消して、新しいQRコードで最初から始めますか？")) return;
+  db.set(base(), null).catch(() => { });
+  g = newGame(); teams = {}; watch(); go("lobby");
+};
+addEventListener("keydown", e => {
+  if (e.key === "Escape") $("#modal").hidden = true;
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) {
+    if (["Enter", " "].includes(e.key) && e.target.closest("button,a")) return; // 押したボタン自身に任せる
+    e.preventDefault(); next();
+  } else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); back(); }
+});
+document.addEventListener("click", e => e.target.closest("#bar button")?.blur());
+
+(g.phase === "lobby" ? refresh() : loadQuiz().then(q => { quiz = q; })).then(() => {
+  if (!quiz.length) { stage.innerHTML = `<h1>問題がまだありません</h1><a href="edit.html" style="color:inherit">問題を作る</a>`; $("#bar").hidden = true; return; }
+  if (g.idx >= quiz.length || (Q().type === "order" && g.phase !== "lobby" && g.perm[qk()]?.length !== Q().options.length)) g = newGame();
+  watch(); watchAnswers(); publish(); render();
+});
+</script>
+</body>
+</html>

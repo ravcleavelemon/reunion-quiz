@@ -1,0 +1,4 @@
+# 問題と答えの入ったファイルは公開しない
+quiz-mondai*.json
+node_modules/
+.DS_Store

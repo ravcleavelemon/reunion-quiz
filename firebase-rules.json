@@ -1,0 +1,46 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "quizzes": {
+      "$id": {
+        ".read": "$id.length === 32",
+        "items": {
+          "$q": {
+            ".write": "$id.length === 32",
+            ".validate": "newData.hasChildren(['o', 'd'])"
+          }
+        },
+        "who": {
+          "$client": {
+            ".write": "$id.length === 32"
+          }
+        }
+      }
+    },
+    "rooms": {
+      "$room": {
+        ".read": "$room.length === 6",
+        ".write": "$room.length === 6 && !newData.exists()",
+        "state": {
+          ".write": "$room.length === 6"
+        },
+        "teams": {
+          "$team": {
+            ".write": "$room.length === 6",
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 12"
+          }
+        },
+        "answers": {
+          "$q": {
+            ".write": "!newData.exists()",
+            "$team": {
+              ".write": "root.child('rooms/' + $room + '/state/open').val() === $q",
+              ".validate": "newData.hasChildren(['v', 't']) && root.child('rooms/' + $room + '/teams/' + $team).exists()"
+            }
+          }
+        }
+      }
+    }
+  }
+}

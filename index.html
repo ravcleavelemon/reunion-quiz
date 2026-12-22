@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>クイズ回答</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{--paper:#fbfaf4;--line:#cfdcd5;--ink:#22352e;--sub:#5d7269;--board:#1f4438;--red:#d5382f;--blue:#2b62a8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:var(--paper);color:var(--ink);font:500 17px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDPGothic",sans-serif;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+header{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--board);color:#fff;font-weight:700}
+header b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header span{white-space:nowrap;font-variant-numeric:tabular-nums}
+#off{background:var(--red);color:#fff;text-align:center;padding:6px;font-weight:700}
+main{flex:1;width:100%;max-width:520px;margin:0 auto;padding:20px 16px 28px;display:flex;flex-direction:column;gap:14px}
+main.mid{justify-content:center;text-align:center}
+h1{font-size:26px;line-height:1.35;margin:0;font-weight:900}
+h2{font-size:21px;line-height:1.5;margin:0;font-weight:700;white-space:pre-wrap}
+p{margin:0}.sub{color:var(--sub);font-size:15px}
+button,input{font:inherit;color:inherit}
+input{width:100%;min-height:60px;padding:8px 14px;font-size:22px;font-weight:700;background:#fff;border:2px solid var(--ink);border-radius:8px}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.go{min-height:60px;border:0;border-radius:8px;background:var(--board);color:#fff;font-size:20px;font-weight:900}
+.go:disabled{background:#b9c6c0}
+.opts{display:grid;gap:10px}
+.opt{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px;text-align:left;font-size:19px;font-weight:700;background:#fff;border:2px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.opt i{flex:none;width:36px;height:36px;display:grid;place-items:center;font-style:normal;font-weight:900;border:2px solid var(--ink);border-radius:50%}
+.opt.on{border-color:var(--blue);background:#e8f0fa}.opt.on i{background:var(--blue);border-color:var(--blue);color:#fff}
+.ox{grid-template-columns:1fr 1fr}
+.ox .opt{justify-content:center;min-height:170px;font-size:110px;line-height:1;font-weight:900}
+.ox .o{color:var(--red)}.ox .x{color:var(--blue)}
+.buzz{align-self:center;width:min(72vw,300px);aspect-ratio:1;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:34px;font-weight:900;box-shadow:0 12px 0 #8f211b}
+.buzz:active{transform:translateY(9px);box-shadow:0 3px 0 #8f211b}
+.buzz:disabled{background:#b9c6c0;box-shadow:0 12px 0 #93a29b}
+.ok{color:var(--blue);font-weight:700;text-align:center}
+.err{color:var(--red);font-weight:700}
+.mark{font-size:170px;line-height:1;font-weight:900;color:var(--red)}.mark.x{color:var(--blue)}
+.big{font-size:44px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
+.mine{padding:12px;border-block:1px solid var(--line);font-size:20px;font-weight:700;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header hidden><b id="hname"></b><span id="hscore"></span></header>
+<div id="off" hidden>接続が切れています。自動でつなぎ直しています…</div>
+<main id="app" class="mid"><p>読み込み中…</p></main>
+<script src="config.js"></script>
+<script src="lib.js"></script>
+<script src="common.js"></script>
+<script>
+const app = $("#app");
+const room = (new URLSearchParams(location.search).get("r") || "").toLowerCase();
+const base = `rooms/${room}`, SAVE = `quiz-me-${room}`;
+let me = store.get(SAVE), team = null, state = null, mine = null, draft = null;
+let key = "", offTeam = null, offAns = null, ansPath = "", sendError = "";
+
+if (!/^[a-z0-9]{6}$/.test(room)) {
+  app.innerHTML = `<h1>テレビのQRコードを<br>読み取ってください</h1><p class="sub">司会の方は <a href="host.html">テレビ用の画面</a> を開いてください。</p>`;
+} else {
+  db.on(`${base}/state`, s => { state = s; if (s && me && !offTeam) watchTeam(); update(); }, () => {
+    app.innerHTML = `<h1>つながりませんでした</h1><p>司会の方に声をかけてください。</p>`;
+  });
+  db.onConnected(c => {
+    $("#off").hidden = c || !team;
+    if (c && team) online();
+  });
+}
+
+function online() {
+  db.offlineSet(`${base}/teams/${me}/online`, false);
+  db.set(`${base}/teams/${me}/online`, true).catch(() => { });
+}
+function watchTeam() {
+  let first = true;
+  offTeam = db.on(`${base}/teams/${me}`, t => {
+    if (!t?.name) { // 司会が削除した
+      offTeam?.(); offTeam = null; team = null; me = null; store.del(SAVE); key = "";
+    } else {
+      team = t;
+      if (first) { first = false; online(); }
+    }
+    update();
+  });
+}
+function watchAnswer() {
+  const p = state?.open && me ? `${base}/answers/${state.open}/${me}` : "";
+  if (p === ansPath || (!p && state?.phase !== "lobby" && state?.phase !== "ranking")) return;
+  offAns?.(); offAns = null; ansPath = p; mine = null; draft = null; sendError = "";
+  if (p) offAns = db.on(p, a => { mine = a; if (!a) draft = null; key = ""; update(); });
+}
+
+async function join(name) {
+  name = name.trim();
+  if (!name) return "チーム名を入れてください。";
+  const teams = await db.get(`${base}/teams`) || {};
+  const hit = Object.entries(teams).find(([, t]) => norm(t.name) === norm(name) || t.name === name);
+  if (hit && hit[1].online) return "その名前はもう使われています。別の名前にしてください。";
+  me = hit ? hit[0] : "t" + randomId(8); // 同じ名前で切断中なら、そのチームに復帰
+  if (!hit) await db.set(`${base}/teams/${me}`, { name, joined: db.now, online: true });
+  store.set(SAVE, me);
+  navigator.wakeLock?.request("screen").catch(() => { });
+  watchTeam();
+}
+async function send(v) {
+  try {
+    sendError = "";
+    await db.set(ansPath, { v, t: db.now });
+    navigator.vibrate?.(30);
+  } catch { sendError = "締め切り後のため、送れませんでした。"; key = ""; update(); }
+}
+
+function update() {
+  if (state === null) {
+    app.className = "mid";
+    app.innerHTML = `<h1>この部屋は見つかりません</h1><p>テレビのQRコードをもう一度読み取ってください。</p>`;
+    key = ""; return;
+  }
+  watchAnswer();
+  $("header").hidden = !team;
+  if (team) {
+    $("#hname").textContent = team.name;
+    $("#hscore").textContent = state.phase === "lobby" || state.phase === "final" ? "" : `${state.scores?.[me] || 0} 点`;
+  }
+  const k = JSON.stringify([!!team, state.phase, state.open, state.result, state.buzz, state.done, mine?.v]);
+  if (k === key) return; // 入力中の画面を作り直さない
+  key = k;
+  render();
+}
+
+function render() {
+  const mid = h => { app.className = "mid"; app.innerHTML = h; };
+  if (!team) {
+    app.className = "mid";
+    app.innerHTML = `<form style="display:contents"><h1>チーム名を決めて参加</h1>
+      <p class="sub">チームで1台、代表の方のスマホだけ参加してください。</p>
+      <input id="n" maxlength="12" aria-label="チーム名" placeholder="チーム名（12文字まで）" autocomplete="off">
+      <p class="err" role="alert" hidden></p><button class="go">参加する</button>
+      <p class="sub">スマホを替えた・閉じてしまったときは、同じチーム名で入り直せます。</p></form>`;
+    $("form").onsubmit = async e => {
+      e.preventDefault();
+      const b = $(".go"); b.disabled = true;
+      const err = await join($("#n").value).catch(() => "参加できませんでした。もう一度押してください。");
+      b.disabled = false;
+      if (err) { $(".err").textContent = err; $(".err").hidden = false; }
+    };
+    return;
+  }
+  const p = state.phase, q = state.q, my = q ? showAnswer(q.type, mine?.v, q.options, q.unit) : "";
+  if (p === "lobby") return mid(`<h1>参加できました！</h1><p>はじまるまで、このまま待ってください。</p>`);
+  if (p === "question") return question(q);
+  if (p === "closed") return mid(`<h1>回答を締め切りました</h1>${my ? `<p class="mine">${esc(my)}</p>` : q.type === "buzz" ? "" : `<p>今回は回答なしでした。</p>`}<p>テレビを見てください。</p>`);
+  if (p === "reveal") {
+    const ok = !!state.result?.ok?.[me];
+    return mid(`<p class="mark ${ok ? "" : "x"}" aria-label="${ok ? "正解" : "不正解"}">${ok ? "○" : "×"}</p>
+      <p class="big">${ok ? `+${state.result.points} 点` : "ざんねん"}</p>${my ? `<p class="mine">${esc(my)}</p>` : ""}`);
+  }
+  if (p === "ranking") return mid(`<p>ただいま</p><p class="big">${state.ranks?.[me] || "-"} 位</p><p class="big">${state.scores?.[me] || 0} 点</p>`);
+  if (p === "final") return mid(state.done
+    ? `<p>最終結果</p><p class="big" style="font-size:72px">${state.ranks?.[me] || "-"} 位</p><p class="big">${state.scores?.[me] || 0} 点</p><p>おつかれさまでした！</p>`
+    : `<h1>結果発表！</h1><p>テレビを見てください。</p>`);
+}
+
+function question(q) {
+  app.className = "";
+  const v = draft ?? mine?.v;
+  const head = `<p class="sub">第${state.no}問・${q.points}点${q.photo ? "・写真はテレビを見てください" : ""}</p><h2>${esc(q.text)}</h2>`;
+  const foot = done => sendError ? `<p class="err" role="alert">${sendError}</p>` : mine ? `<p class="ok" role="status">送信しました。${done || "締め切りまで変更できます。"}</p>` : "";
+  const opt = (i, on, mark) => `<button class="opt ${on ? "on" : ""}" data-i="${i}" aria-pressed="${on}"><i>${mark}</i><span>${esc(q.options[i])}</span></button>`;
+  const tap = f => app.querySelectorAll("[data-i]").forEach(b => b.onclick = () => f(b.dataset.i));
+  const again = () => question(q);
+
+  if (q.type === "choice") {
+    app.innerHTML = head + `<div class="opts">${q.options.map((_, i) => opt(i, v === i, MARK[i])).join("")}</div>` + foot();
+    tap(i => send(+i));
+  } else if (q.type === "ox") {
+    app.innerHTML = head + `<div class="opts ox"><button class="opt o ${v === "o" ? "on" : ""}" data-i="o" aria-label="まる" aria-pressed="${v === "o"}">○</button><button class="opt x ${v === "x" ? "on" : ""}" data-i="x" aria-label="ばつ" aria-pressed="${v === "x"}">×</button></div>` + foot();
+    tap(i => send(i));
+  } else if (q.type === "multi" || q.type === "order") {
+    const sel = v || [], ord = q.type === "order", full = ord ? sel.length === q.options.length : sel.length > 0;
+    app.innerHTML = head + `<p class="sub">${ord ? "正しいと思う順番にタップしてください。もう一度押すと外れます。" : "当てはまるものを全部選んでください。"}</p>
+      <div class="opts">${q.options.map((_, i) => opt(i, sel.includes(i), ord ? (sel.includes(i) ? sel.indexOf(i) + 1 : "") : MARK[i])).join("")}</div>
+      <button class="go" ${full && !same(sel, mine?.v) ? "" : "disabled"}>${mine ? "変更を送る" : "回答する"}</button>` + foot();
+    tap(i => { i = +i; draft = sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i]; again(); });
+    $(".go").onclick = () => send(sel);
+  } else if (q.type === "buzz") {
+    const b = state.buzz || {}, out = b.out?.[me], turn = b.cur === me;
+    app.innerHTML = head + `<button class="buzz" ${mine ? "disabled" : ""}>${turn ? "回答権<br>獲得！" : out ? "×" : mine ? "押した！" : "押す！"}</button>
+      <p class="ok" role="status">${turn ? "大きな声で答えてください！" : out ? "この問題はもう答えられません。" : mine ? "前のチームがまちがえたら順番が回ってきます。" : ""}</p>`;
+    $(".buzz").onclick = e => { e.currentTarget.disabled = true; send(1); };
+  } else {
+    const num = q.type !== "text";
+    app.innerHTML = `<form style="display:contents">${head}<input id="a" ${num ? `inputmode="decimal"` : ""} maxlength="30" aria-label="回答" autocomplete="off" placeholder="${num ? `数字を入力${q.unit ? `（${esc(q.unit)}）` : ""}` : "答えを入力"}">
+      <p class="err" role="alert" hidden></p><button class="go">${mine ? "変更を送る" : "回答する"}</button>${foot()}</form>`;
+    $("#a").value = v ?? "";
+    $("#a").oninput = e => draft = e.target.value;
+    $("form").onsubmit = e => {
+      e.preventDefault();
+      const s = $("#a").value.trim(), bad = !s ? "答えを入れてください。" : num && isNaN(toNum(s)) ? "数字だけで入れてください。" : "";
+      $(".err").textContent = bad; $(".err").hidden = !bad;
+      if (!bad) { $("#a").blur(); send(num ? toNum(s) : s); }
+    };
+  }
+}
+</script>
+</body>
+</html>
