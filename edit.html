@@ -32,6 +32,7 @@ small{color:var(--sub);font-weight:500}
 .two label{align-content:start}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 img{max-width:260px;max-height:180px;border:1px solid var(--line)}
+.pickf{position:relative;font-weight:700}.pickf input{position:absolute;inset:0;opacity:0;cursor:pointer}.pickf:focus-within{outline:3px solid #2b62a8;outline-offset:2px}.done{color:#1f6b45;font-weight:700}
 #spotbox svg{display:block;width:100%;max-width:560px;border:1px solid var(--line);cursor:crosshair}audio{width:100%;max-width:420px}.check .row{font-weight:700}
 .del{color:var(--red);border-color:var(--red)}
 #msg{max-width:1120px;margin:0 auto;padding:12px 20px 0;color:var(--sub)}
@@ -65,7 +66,7 @@ function save() {
     if (!sh) { dirty = false; return say("保存しました。"); }
     if (!online) return say("ネットにつながっていません。つながると自動で共有されます。この画面を閉じないでください。");
     try { await push().catch(async () => { await new Promise(r => setTimeout(r, 800)); await push(); }); say("保存しました。みんなの画面にも反映されています。"); }
-    catch { say("共有に保存できませんでした。Firebaseのルールが新しいものか確認してください。このブラウザーには保存されています。"); }
+    catch (e) { console.error(e); say(`共有に保存できませんでした（${e?.code || e?.message || "原因不明"}）。入れた内容はこのブラウザーに残っています。この画面を閉じずに、もう一度直すと送り直します。`); }
   }, 400);
 }
 function list() {
@@ -77,13 +78,13 @@ function form() {
   if (!q) { f.innerHTML = `<p>「問題を追加」から作ってください。</p>`; return; }
   const k = kind(q), t = q.type, multi = k === "multi", ord = k === "order", pick = multi || k === "choice";
   const opts = (o, sel) => Object.entries(o).map(([v, n]) => `<option value="${v}" ${v === sel ? "selected" : ""}>${n}</option>`).join("");
-  const photo = (p, n) => `<fieldset><legend>${n}</legend>${q[p] ? `<div><img src="${esc(q[p])}" alt="選んだ写真"></div>` : ""}<div class="row"><input type="file" accept="image/*" data-p="${p}" aria-label="${n}を選ぶ">${q[p] ? `<button type="button" data-px="${p}">写真を外す</button>` : ""}</div></fieldset>`;
+  const photo = (p, n) => `<fieldset><legend>${n}</legend>${q[p] ? `<div><img src="${esc(q[p])}" alt="選んだ写真"></div>` : ""}<div class="row"><label class="btn pickf">${q[p] ? "別の写真に変える" : "写真を選ぶ"}<input type="file" accept="image/*" data-p="${p}" aria-label="${n}を選ぶ"></label>${q[p] ? `<span class="done">✓ 写真が入っています</span>` : ""}${q[p] ? `<button type="button" data-px="${p}">写真を外す</button>` : ""}</div></fieldset>`;
   let a = "";
   if (t === "blur") a += `<label>写真の隠し方<select data-f="fx">${opts({ mosaic: "モザイク", blur: "ぼかし" })}</select><small>5段階で見えるようになり、点数も1段階ごとに下がります。制限時間を0にすると、司会が手動で進めます。</small></label>`;
   if (t === "hint") a += `<fieldset><legend>ヒント</legend><small>難しい順に入れてください。1つ出るごとに点数が下がります。制限時間を0にすると、司会が手動で進めます。</small>
     ${(q.hints || []).map((h, i) => `<div class="o"><b>${i + 1}</b><input data-h="${i}" aria-label="ヒント${i + 1}" maxlength="50" value="${esc(h)}">${q.hints.length > 2 ? `<button type="button" data-hx="${i}" aria-label="ヒント${i + 1}を消す">✕</button>` : ""}</div>`).join("")}
     ${(q.hints || []).length < 6 ? `<div><button type="button" id="addh">＋ ヒントを追加</button></div>` : ""}</fieldset>`;
-  if (t === "audio") a += `<fieldset><legend>流す音</legend>${q.audio ? `<audio controls src="${esc(q.audio)}"></audio>` : ""}<input type="file" accept="audio/*" id="au" aria-label="音のファイルを選ぶ">
+  if (t === "audio") a += `<fieldset><legend>流す音</legend>${q.audio ? `<audio controls src="${esc(q.audio)}"></audio>` : ""}<div class="row"><label class="btn pickf">${q.audio ? "別の音に変える" : "音を選ぶ"}<input type="file" accept="audio/*" id="au" aria-label="音のファイルを選ぶ"></label>${q.audio ? `<span class="done">✓ 音が入っています</span><button type="button" data-px="audio">音を外す</button>` : ""}</div>
     ${cut?.id === q.id ? `<div class="two"><label>何秒目から<input id="from" type="number" min="0" step="0.5" value="${cut.from}"></label><label>何秒間（30秒まで）<input id="len" type="number" min="1" max="30" value="${cut.len}"></label></div>` : ""}<small>MP3などのファイルから、使うところだけを30秒まで切り取って保存します。</small></fieldset>`;
   if (t === "spot") a += `<fieldset><legend>正解の場所</legend>${q.img ? `<small>写真の正解のところを押してください。丸の中をタップしたチームが正解になります。</small><div id="spotbox">${spotSvg(q.img, q.ar, q.area ? `<circle cx="${1000 * q.area.x}" cy="${1000 * q.area.y * (q.ar || .75)}" r="${1000 * q.area.r}" fill="#ff5a4d55" stroke="#c4302a" stroke-width="6"/>` : "")}</div><label>丸の大きさ<input type="range" id="rad" min="2" max="30" value="${Math.round(100 * (q.area?.r || .08))}"></label>` : `<small>先に、上で写真を選んでください。</small>`}</fieldset>`;
   if (BYTYPE.includes(t)) a += `<label>答え方<select data-f="by">${opts(BY)}</select></label>`;
@@ -109,14 +110,15 @@ function form() {
 const BYTYPE = ["blur", "hint", "audio"];
 let cut = null; // 選んだ音の元データ（切り取り直し用。保存はしない）
 async function cutAudio() {
-  const q = quiz.find(x => x.id === cut?.id); if (!q) return;
-  const b = cut.buf, from = Math.min(cut.from, Math.max(0, b.duration - 1)), len = Math.min(cut.len, b.duration - from), R = 24000;
+  if (!cut) return;
+  const id = cut.id, b = cut.buf, from = Math.min(cut.from, Math.max(0, b.duration - 1)), len = Math.min(cut.len, b.duration - from), R = 24000;
   const c = new OfflineAudioContext(1, Math.max(1, Math.round(len * R)), R), n = c.createBufferSource(), v = c.createGain();
   n.buffer = b; n.connect(v).connect(c.destination);
   v.gain.setValueAtTime(1, Math.max(0, len - .4)); v.gain.linearRampToValueAtTime(0, len);
   n.start(0, from, len);
-  q.audio = toWav((await c.startRendering()).getChannelData(0), R);
-  both();
+  const wav = toWav((await c.startRendering()).getChannelData(0), R), q = quiz.find(x => x.id === id); // 待つ間に共有の更新で入れ替わるので、最後に探す
+  if (!q) return;
+  q.audio = wav; both();
 }
 function setSpot(e) {
   const q = quiz[cur], b = $("#spotbox svg").getBoundingClientRect();
@@ -211,7 +213,8 @@ async function startShare(key) {
   let next, working = false;
   db.on(`${sh.path}/items`, async items => {
     next = { items, at: seq }; if (working) return; working = true;
-    while (next) { const x = next; next = null; const r = await sh.decode(x.items); if (x.at === seq) merge(r); }
+    while (next) { await pushing.catch(() => { }); const x = next; // 保存に失敗して戻された内容で、手元の変更を消さないように待つ
+      next = null; const r = await sh.decode(x.items); if (x.at === seq) merge(r); }
     working = false;
   }, () => say("共有の問題を読み込めません。Firebaseのルールが新しいものか確認してください。"));
   db.on(`${sh.path}/who`, async w => {
@@ -283,11 +286,13 @@ $("#form").oninput = e => {
 async function ratio(q) { // 写真の縦横比を覚えておく
   const m = new Image(); m.src = q.img;
   await m.decode().catch(() => { });
+  q = quiz.find(x => x.id === q.id) || q;
   q.ar = m.naturalWidth ? +(m.naturalHeight / m.naturalWidth).toFixed(4) : .75; both();
 }
 $("#form").onchange = async e => {
   if (e.target.id === "au" && e.target.files[0]) {
     const id = quiz[cur].id;
+    say("音を読み込んでいます…");
     try {
       const c = new AudioContext(), buf = await c.decodeAudioData(await e.target.files[0].arrayBuffer()); c.close();
       cut = { id, buf, from: 0, len: Math.min(20, Math.ceil(buf.duration)) }; await cutAudio();
@@ -298,11 +303,13 @@ $("#form").onchange = async e => {
     cut.from = Math.max(0, Number($("#from").value) || 0); cut.len = Math.min(30, Math.max(1, Number($("#len").value) || 1));
     return cutAudio();
   }
-  const k = e.target.dataset.p, file = e.target.files?.[0], q = quiz[cur]; if (!k || !file) return;
+  const k = e.target.dataset.p, file = e.target.files?.[0], id = quiz[cur]?.id; if (!k || !file) return;
+  say("写真を読み込んでいます…");
   try {
     const b = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement("canvas");
     c.width = b.width * s; c.height = b.height * s;
     c.getContext("2d").drawImage(b, 0, 0, c.width, c.height);
+    const q = quiz.find(x => x.id === id); if (!q) return;
     q[k] = c.toDataURL("image/jpeg", .85); if (k === "img") { q.ar = +(c.height / c.width).toFixed(4); delete q.area; } both();
   } catch { say("この写真は読み込めませんでした。JPEGかPNGに変換して選んでください。"); }
 };
@@ -313,7 +320,7 @@ $("#form").onclick = e => {
   if (d.rm) { const i = +d.rm; q.options.splice(i, 1); q.correct = (q.correct || []).filter(x => x !== i).map(x => x > i ? x - 1 : x); q.pairs?.splice(i, 1); }
   else if (d.hx) q.hints.splice(+d.hx, 1);
   else if (b.id === "addh") q.hints = [...(q.hints || []), ""];
-  else if (d.px) { delete q[d.px]; if (d.px === "img") { delete q.area; delete q.ar; } }
+  else if (d.px) { delete q[d.px]; if (d.px === "audio") cut = null; if (d.px === "img") { delete q.area; delete q.ar; } }
   else if (b.id === "addo") q.options.push("");
   else if (b.id === "up") swap(cur - 1);
   else if (b.id === "down") swap(cur + 1);
