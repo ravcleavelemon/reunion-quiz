@@ -25,9 +25,12 @@
         "state": {
           ".write": "$room.length === 6"
         },
+        "pic": {
+          ".write": "$room.length === 6"
+        },
         "teams": {
           "$team": {
-            ".write": "$room.length === 6",
+            ".write": "$room.length === 6 && (data.exists() || root.child('rooms/' + $room + '/state/locked').val() !== true)",
             ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 12"
           }
         },
@@ -36,7 +39,7 @@
             ".write": "!newData.exists()",
             "$team": {
               ".write": "root.child('rooms/' + $room + '/state/open').val() === $q",
-              ".validate": "newData.hasChildren(['v', 't']) && root.child('rooms/' + $room + '/teams/' + $team).exists()"
+              ".validate": "newData.hasChildren(['v', 't']) && (!newData.child('v').isString() || newData.child('v').val().length <= 60000) && root.child('rooms/' + $room + '/teams/' + $team).exists()"
             }
           }
         }

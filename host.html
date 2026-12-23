@@ -30,7 +30,7 @@ h1{font-size:5rem;line-height:1.2;font-weight:900;margin:0}
 .qt{font-size:3.6rem;line-height:1.35;font-weight:900;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .qt.long{font-size:2.6rem}
 .body{flex:1;min-height:0;display:flex;gap:2.4rem}
-.body>.pic{flex:0 1 46%;min-width:0;display:grid;place-items:center}
+.body>.pic{flex:0 1 46%;min-width:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center}
 .pic img{max-width:100%;max-height:100%;object-fit:contain;border:.5rem solid #fff}
 .pic{min-height:0;overflow:hidden}
 .main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:1.2rem}
@@ -70,7 +70,7 @@ h1{font-size:5rem;line-height:1.2;font-weight:900;margin:0}
 .note{font-size:1.9rem;margin:0;white-space:pre-wrap}
 .lobby{flex:1;display:flex;gap:3.6rem;min-height:0}
 .lobby .l{flex:none;width:32rem;display:flex;flex-direction:column;justify-content:center;gap:1rem;text-align:center}
-.qr{background:#fff;padding:1.4rem;border-radius:.6rem;align-self:center;line-height:0}
+.qr{width:fit-content;margin-inline:auto;background:#fff;padding:1.4rem;border-radius:.6rem;align-self:center;line-height:0}
 .qr svg{width:26rem;height:26rem}
 .url{font-size:1.2rem;color:var(--dim);overflow-wrap:anywhere}
 .lobby .r{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1.8rem}
@@ -90,6 +90,21 @@ h1{font-size:5rem;line-height:1.2;font-weight:900;margin:0}
 .pod.wait{color:var(--dim)}
 .setup{background:var(--yellow);color:var(--deep);padding:.8rem 1.4rem;border-radius:.5rem;font-size:1.35rem;line-height:1.5}
 .setup a{color:inherit}
+/* だんだん見える写真・写真タップ・手書き・ヒント・組み合わせ */
+.wide>.pic{flex:1 1 68%}.wide>.main{flex:1 1 32%}
+.wide .tiles,.many .wide .tiles{grid-template-columns:1fr;gap:.5rem}.many .wide .tiles{grid-template-columns:1fr 1fr}
+.wide .tile{padding:.3rem .9rem}.wide .tile b{font-size:1.7rem}
+.wide>.pic,.pic:has(#mosaic){position:relative}#mosaic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#mosaic.mosaic{image-rendering:pixelated}
+.pic .spot{width:100%;height:100%}
+.ink{display:block;height:15rem;max-width:100%;margin:.3rem auto 0;background:#fffdf4;border-radius:.3rem}.many .ink{height:10.5rem}
+.tile.ok .ink{outline:.4rem solid var(--red)}
+.hints{display:grid;gap:.9rem;margin:0;padding:0;list-style:none}
+.hints li{display:flex;gap:1.4rem;align-items:baseline;font-size:2.7rem;line-height:1.3;font-weight:900;border-bottom:.15rem solid #ffffff30;padding-bottom:.6rem}
+.hints i{flex:none;font-style:normal;font-size:1.6rem;color:var(--yellow)}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:.8rem 5rem}
+.pairs .opt{min-height:4.6rem;font-size:2.2rem}.pairs.done{gap:.6rem 2rem}.pairs.done .opt{min-height:3.8rem;font-size:1.9rem;border-color:var(--red)}
+.now{font-size:2.6rem}.now b{font-size:4.2rem;color:var(--yellow)}
+.tag.lose{border:.16rem solid var(--pink);color:var(--pink);font-weight:900}
 .turn{font-size:4rem;font-weight:900;color:var(--yellow)}
 #modal{position:fixed;inset:0;background:#0f241de6;display:grid;place-items:center;text-align:center}
 #modal[hidden]{display:none}
@@ -102,7 +117,7 @@ h1{font-size:5rem;line-height:1.2;font-weight:900;margin:0}
 <div id="stage"></div>
 <div id="bar">
   <button id="back">← 戻る</button><button id="rankb">順位</button><button id="qrb">QR</button><button id="snd">音 ON</button><button id="full">全画面</button><button id="reset">最初から</button><a id="edit" href="edit.html" style="color:inherit">問題を編集</a>
-  <span id="hint"></span><button id="next"></button>
+  <button id="play" hidden></button><button id="more" hidden></button><span id="hint"></span><button id="next"></button>
 </div>
 <div id="modal" hidden></div>
 <script src="config.js"></script>
@@ -110,7 +125,7 @@ h1{font-size:5rem;line-height:1.2;font-weight:900;margin:0}
 <script src="common.js"></script>
 <script>
 const SAVE = "quiz-host", stage = $("#stage");
-const newGame = () => ({ room: randomId(6), phase: "lobby", idx: 0, points: {}, marks: {}, adj: {}, perm: {}, endsAt: 0, step: 0 });
+const newGame = () => ({ room: randomId(6), phase: "lobby", idx: 0, points: {}, marks: {}, adj: {}, perm: {}, endsAt: 0, left: 0, total: 0, stage: 0, late: false, step: 0 });
 let g = store.get(SAVE) || newGame();
 let quiz = [], teams = {}, answers = {}, offAns = null, ansKey = "", offTeams = null, stageKey = "", sound = true, lastTick = 0, saveFail = "";
 
@@ -118,7 +133,9 @@ const base = () => `rooms/${g.room}`;
 const Q = () => quiz[g.idx];
 const qk = () => `q${g.idx}`;
 const ids = () => Object.keys(teams).sort((a, b) => (teams[a].joined || 0) - (teams[b].joined || 0));
-const shown = () => { const q = Q(); return q.type === "order" ? g.perm[qk()].map(i => q.options[i]) : q.options || []; };
+const shown = () => { const q = Q(); return !hasOptions(q) ? [] : q.type === "order" ? g.perm[qk()].map(i => q.options[i]) : q.options; };
+const shownPairs = () => g.perm[qk()].map(i => Q().pairs[i]);
+const validAnswers = () => Object.fromEntries(Object.entries(answers).filter(([id]) => teams[id])); // 外したチームの回答は数えない
 const joinUrl = () => new URL(`index.html?r=${g.room}`, location.href).href.replace("/index.html?", "/?").replace(/^(file:.*)\/\?/, "$1/index.html?");
 const score = id => Object.values(g.points).reduce((s, o) => s + (o[id] || 0), 0) + (g.adj[id] || 0);
 const ranked = () => {
@@ -127,7 +144,22 @@ const ranked = () => {
   return l;
 };
 // 自動採点に、司会の手動判定を上書きしたもの
-const verdict = () => ({ ...judge(Q(), answers, g.perm[qk()]), ...(g.marks[qk()] || {}) });
+const verdict = () => ({ ...judge(Q(), validAnswers(), g.perm[qk()]), ...(g.marks[qk()] || {}) });
+const isBuzz = () => kind(Q()) === "buzz";
+const locked = () => g.phase !== "lobby" && !g.late;
+// 賭けた点数。持ち点（なければ問題の点数）を超えないようにする
+const betOf = id => {
+  const had = score(id) - (g.points[qk()]?.[id] || 0);
+  return Math.max(0, Math.min(Number(answers[id]?.b) || 0, Math.max(had, Number(Q().points) || 0)));
+};
+function gain(id, ok) { // この問題での点の増減
+  const q = Q(), n = stages(q), pt = Number(q.points) || 0;
+  if (n) return ok ? worth(q, answers[id] ? Math.min(n - 1, Number(answers[id].s) || 0) : n - 1) : 0;
+  if (!q.bet || !answers[id]) return ok ? pt : 0;
+  if (ok) return betOf(id);
+  if (isBuzz() && g.marks[qk()]?.[id] !== false) return 0; // 押しただけのチームは減らさない
+  return -Math.min(betOf(id), Math.max(0, score(id) - (g.points[qk()]?.[id] || 0)));
+}
 const buzzOrder = () => Object.keys(answers).filter(id => teams[id]).sort((a, b) => answers[a].t - answers[b].t);
 const buzzCur = () => buzzOrder().find(id => g.marks[qk()]?.[id] === undefined) || null;
 
@@ -157,18 +189,22 @@ const SE = {
 // ---- 送信・保存 ----
 function publish() {
   store.set(SAVE, g);
-  const l = ranked(), s = { phase: g.phase, no: g.idx + 1, scores: {}, ranks: {} };
+  const l = ranked(), s = { phase: g.phase, no: g.idx + 1, locked: locked(), scores: {}, ranks: {} };
   l.forEach(x => { s.scores[x.id] = x.s; s.ranks[x.id] = x.r; });
   if (["question", "closed", "reveal"].includes(g.phase)) {
     const q = Q();
-    s.q = { type: q.type, text: q.text, points: q.points, photo: !!q.img, unit: q.unit || "", options: shown() };
+    s.q = { type: kind(q), sub: q.type, text: q.text, points: q.points, photo: !!q.img, unit: q.unit || "", options: shown(), bet: !!(q.bet && canBet(q)) };
+    if (q.type === "match") s.q.pairs = shownPairs();
+    if (q.type === "spot") s.q.ar = Number(q.ar) || .75;
+    if (stages(q)) { s.stage = g.stage; s.worth = worth(q, g.stage); }
+    if (q.type === "hint") s.hints = q.hints.slice(0, g.stage + 1);
     if (g.phase === "question") s.open = qk();
-    if (q.type === "buzz") {
+    if (isBuzz()) {
       s.buzz = { cur: buzzCur(), out: {} };
       for (const [id, ok] of Object.entries(g.marks[qk()] || {})) if (!ok) s.buzz.out[id] = true;
     }
     if (g.phase === "reveal") {
-      s.result = { points: q.points, ok: {} };
+      s.result = { ok: {}, pts: g.points[qk()] || {} };
       for (const [id, ok] of Object.entries(verdict())) if (ok) s.result.ok[id] = true;
     }
   }
@@ -196,7 +232,7 @@ function watchAnswers() {
     const n = Object.keys(a || {}).length, was = Object.keys(answers).length;
     answers = a || {};
     if (g.phase === "question") {
-      if (Q().type === "buzz") { if (n && !was) { SE.buzz(); } publish(); }
+      if (isBuzz()) { if (n > was && !g.left) SE.buzz(); hold(); publish(); }
       else if (n > was) SE.tick();
     } else if (g.phase === "reveal") { settle(); publish(); }
     render();
@@ -204,7 +240,8 @@ function watchAnswers() {
 }
 function settle() { // この問題の得点を確定
   const p = {};
-  for (const [id, ok] of Object.entries(verdict())) if (ok) p[id] = Number(Q().points) || 0;
+  const v = verdict();
+  for (const id of Object.keys(v)) { const n = gain(id, v[id]); if (n) p[id] = n; }
   g.points[qk()] = p;
 }
 
@@ -213,29 +250,86 @@ const finalSteps = () => Math.min(3, new Set(ranked().map(x => x.r)).size);
 async function startQuestion(i) {
   g.idx = i;
   delete g.points[qk()]; delete g.marks[qk()];
+  g.stage = 0;
   const q = Q();
-  if (q.type === "order") {
+  if (q.type === "order" || q.type === "match") {
     let p; const n = q.options.map((_, j) => j);
     do { p = [...n]; for (let j = p.length - 1; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [p[j], p[r]] = [p[r], p[j]]; } } while (p.length > 1 && same(p, n));
     g.perm[qk()] = p;
   }
   await db.set(`${base()}/answers/${qk()}`, null).catch(() => { });
+  await db.set(`${base()}/pic`, q.type === "spot" ? { [qk()]: await shrink(q.img).catch(() => "") } : null).catch(() => { });
   openAnswers();
 }
 function openAnswers() {
   const s = Number(Q().seconds) || 0;
-  g.endsAt = s ? Date.now() + s * 1000 : 0;
-  lastTick = 0; go("question"); SE.open();
+  g.total = s * 1000; g.endsAt = s ? Date.now() + g.total : 0; g.left = 0;
+  lastTick = 0; go("question");
+  if (Q().type === "audio") playAudio(true); else SE.open();
 }
-function go(phase) { g.phase = phase; watchAnswers(); publish(); render(); }
+// 写真タップ用に、スマホへ送る写真を小さくする
+async function shrink(src) {
+  const m = await photo(src), s = Math.min(1, 1000 / m.naturalWidth), c = document.createElement("canvas");
+  c.width = m.naturalWidth * s; c.height = m.naturalHeight * s;
+  c.getContext("2d").drawImage(m, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .75);
+}
+const photos = new Map();
+async function photo(src) {
+  if (!photos.has(src)) { const m = new Image(); m.src = src; await m.decode(); photos.set(src, m); }
+  return photos.get(src);
+}
+// だんだん見える写真: 粗く縮めた絵を引き伸ばして見せる
+async function mosaic() {
+  const c = $("#mosaic"); if (!c || c.dataset.s === String(g.stage)) return;
+  c.dataset.s = g.stage;
+  const at = g.stage, m = await photo(Q().img).catch(() => null); if (!m || at !== g.stage) return;
+  const w = [8, 14, 24, 42, 80][at], h = Math.max(1, Math.round(w * m.naturalHeight / m.naturalWidth));
+  // 一気に縮めると色が飛ぶので、半分ずつ縮める
+  let a = document.createElement("canvas"); a.width = 640; a.height = Math.round(640 * h / w);
+  a.getContext("2d").drawImage(m, 0, 0, a.width, a.height);
+  while (a.width / 2 > w) { const b = document.createElement("canvas"); b.width = a.width / 2; b.height = Math.max(1, a.height / 2); b.getContext("2d").drawImage(a, 0, 0, b.width, b.height); a = b; }
+  c.width = w; c.height = h; c.getContext("2d").drawImage(a, 0, 0, w, h);
+}
+// 早押しで回答権があるあいだは、時間と音を止める
+let resume = false;
+function hold() {
+  const on = g.phase === "question" && isBuzz() && !!buzzCur();
+  if (on) {
+    if (g.endsAt) { g.left = Math.max(1, g.endsAt - Date.now()); g.endsAt = 0; }
+    if (!player.paused) { player.pause(); resume = true; }
+  } else {
+    if (g.left) { g.endsAt = Date.now() + g.left; g.left = 0; }
+    if (resume) { resume = false; if (g.phase === "question") player.play().catch(() => { }); }
+  }
+}
+const player = new Audio();
+["play", "pause", "ended"].forEach(e => player.addEventListener(e, () => bar()));
+let playing = "";
+function playAudio(restart) {
+  const q = Q(); if (!q?.audio) return;
+  if (playing !== q.id) { player.src = q.audio; playing = q.id; }
+  if (!restart && !player.paused) return player.pause();
+  if (restart) player.currentTime = 0;
+  player.play().catch(() => { });
+}
+function setStage(n) {
+  if (n <= g.stage || n >= stages(Q())) return;
+  g.stage = n; publish(); render(); SE.tick();
+}
+function go(phase) {
+  if (phase !== "question") { resume = false; player.pause(); }
+  g.phase = phase; watchAnswers(); publish(); render();
+}
 function closeAnswers() { go("closed"); SE.close(); }
 function reveal() { settle(); go("reveal"); SE.reveal(); }
 
 // 共有中の問題は、スタートした瞬間の内容で固定する
 let stale = false;
+const tidy = l => (l.forEach(q => { q.options ??= []; q.pairs ??= []; q.hints ??= []; }), l); // 作りかけの問題でも止まらないように
 async function refresh() {
   const r = await latestQuiz();
-  if (r.quiz.length) quiz = r.quiz;
+  if (r.quiz.length) quiz = tidy(r.quiz);
   stale = !r.fresh;
 }
 let busy = false;
@@ -243,8 +337,8 @@ async function next() {
   if (busy || !$("#modal").hidden) return;
   busy = true;
   try {
-    if (g.phase === "lobby") { if (ids().length && quiz.length) { await refresh(); await startQuestion(0); } }
-    else if (g.phase === "question") Q().type === "buzz" ? reveal() : closeAnswers();
+    if (g.phase === "lobby") { if (ids().length && quiz.length) { $("#next").textContent = "問題を準備しています…"; await refresh(); g.late = false; await startQuestion(0); } }
+    else if (g.phase === "question") isBuzz() ? reveal() : closeAnswers();
     else if (g.phase === "closed") reveal();
     else if (g.phase === "reveal" || g.phase === "ranking") {
       if (g.idx + 1 < quiz.length) await startQuestion(g.idx + 1);
@@ -256,20 +350,21 @@ function back() {
   if (g.phase === "question") {
     if (g.idx === 0) go("lobby"); else { g.idx--; go("reveal"); }
   } else if (g.phase === "closed") openAnswers();
-  else if (g.phase === "reveal") { delete g.points[qk()]; Q().type === "buzz" ? (delete g.marks[qk()], openAnswers()) : go("closed"); }
+  else if (g.phase === "reveal") { delete g.points[qk()]; isBuzz() ? (delete g.marks[qk()], openAnswers()) : go("closed"); }
   else if (g.phase === "ranking") go("reveal");
   else if (g.phase === "final") { if (g.step) { g.step--; publish(); render(); } else go("reveal"); }
 }
 function mark(id, ok) {
   (g.marks[qk()] ??= {})[id] = ok;
   if (g.phase === "reveal") settle();
-  publish(); render();
+  hold(); publish(); render();
 }
 
 // ---- 表示 ----
 const qrSvg = () => { const q = qrcode(0, "M"); q.addData(joinUrl()); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div>`; };
 // 並べ替え・複数選択は、チームの回答と見比べられるように記号を付ける
 const right = q => q.type === "multi" ? [...q.correct].sort((a, b) => a - b).map(i => `${MARK[i]} ${q.options[i]}`).join("・")
+  : kind(q) === "major" ? topOf(validAnswers()).map(i => `${MARK[i]} ${q.options[i]}`).join("・")
   : q.type === "order" ? q.options.map((o, i) => `${MARK[g.perm[qk()].indexOf(i)]} ${o}`).join(" → ") : correctText(q);
 const pic = src => src ? `<div class="pic"><img src="${src}" alt=""></div>` : "";
 
@@ -278,20 +373,21 @@ function render() {
   const k = [g.phase, g.idx, g.step, g.room].join();
   if (k !== stageKey) { stageKey = k; stage.innerHTML = frame(); }
   document.body.classList.toggle("many", ids().length > 5);
-  live(); fit(); bar();
+  live(); fit(); bar(); mosaic();
 }
 function frame() {
   if (g.phase === "lobby") return `
     <div class="lobby"><div class="l"><div>スマホのカメラで読み取って参加</div>${qrSvg()}<div class="url">${esc(joinUrl())}</div></div>
-    <div class="r"><h1>${esc(QUIZ_TITLE)}</h1>${warn()}${stale ? `<div class="setup">共有中の最新の問題を読み込めませんでした。このPCに残っている問題を使います。</div>` : ""}<div id="live" style="display:contents"></div></div></div>`;
+    <div class="r"><h1>${esc(QUIZ_TITLE)}</h1>${warn()}${unfinished()}${stale ? `<div class="setup">共有中の最新の問題を読み込めませんでした。このPCに残っている問題を使います。</div>` : ""}<div id="live" style="display:contents"></div></div></div>`;
   if (g.phase === "ranking") return `<h1 style="font-size:3.6rem">ただいまの順位</h1><div id="live" style="display:contents"></div>`;
   if (g.phase === "final") return `<h1 style="text-align:center">結果発表</h1><div id="live" style="display:contents"></div>`;
   const q = Q(), img = g.phase === "reveal" ? q.ansImg || q.img : q.img;
-  return `<div class="head"><span>第${g.idx + 1}問</span><span class="pt">${q.points}点</span><span class="pt">${g.idx + 1} / ${quiz.length}</span><span id="timer"></span></div>
+  return `<div class="head"><span>第${g.idx + 1}問</span><span class="pt">${stages(q) ? "最高" : ""}${q.points}点${q.bet && canBet(q) ? "・持ち点を賭けられます" : ""}</span><span class="pt">${g.idx + 1} / ${quiz.length}</span><span id="timer"></span></div>
     <p class="qt ${q.text.length > 45 || (img && q.text.length > 32) ? "long" : ""}">${esc(q.text)}</p>
-    <div class="body ${img ? "haspic" : ""}">${pic(img)}<div class="main" id="live"></div></div><div class="strip" id="strip"></div>`;
+    <div class="body ${img ? "haspic" : ""} ${q.type === "spot" || (q.type === "blur" && kind(q) !== "choice") ? "wide" : ""}">${q.type === "blur" && g.phase !== "reveal" ? `<div class="pic"><canvas id="mosaic" class="${q.fx === "blur" ? "" : "mosaic"}"></canvas></div>` : q.type === "spot" && !(g.phase === "reveal" && q.ansImg) ? `<div class="pic" id="spot"></div>` : pic(img)}<div class="main" id="live"></div></div><div class="strip" id="strip"></div>`;
 }
 const warn = () => saveFail ? `<div class="setup">${saveFail}</div>` : DEMO ? `<div class="setup">お試しモード（このPCの中だけで動きます）。スマホの代わりに <a href="${esc(joinUrl())}" target="_blank">回答画面を別タブで開く</a><br>スマホをつなぐには、README の手順で config.js を設定してください。</div>` : "";
+const unfinished = () => { const l = quiz.map((q, i) => problem(q) && i + 1).filter(Boolean); return l.length ? `<div class="setup">まだ完成していない問題があります（${l.slice(0, 8).join("、")}${l.length > 8 ? "…" : ""}問目）。「問題を編集」で直してください。</div>` : ""; };
 
 function live() {
   const el = $("#live"), v = Q() ? verdict() : {}, p = g.phase;
@@ -316,35 +412,53 @@ function live() {
   }
 
   const q = Q(), opts = shown(), strip = $("#strip"), rev = p === "reveal";
-  const cls = id => rev ? (v[id] ? "ok" : "ng") : "";
-  const chips = f => p === "question" ? "" : `<span class="who">${ids().filter(id => answers[id] && f(answers[id].v)).map(id => `<button class="chip ${cls(id)}" data-tog="${id}">${esc(teams[id].name)}</button>`).join("")}</span>`;
+  const k = kind(q), pickOne = k === "choice" || k === "ox" || k === "major";
+  const cls = id => rev ? (v[id] ? "ok" : "ng") : k === "draw" && v[id] ? "ok" : "";
+  const nm = id => esc(teams[id].name) + (q.bet && canBet(q) && answers[id] ? `（賭け${betOf(id)}点）` : "");
+  const best = rev && k === "major" ? topOf(validAnswers()) : q.correct || [];
+  const chips = f => p === "question" ? "" : `<span class="who">${ids().filter(id => answers[id] && f(answers[id].v)).map(id => `<button class="chip ${cls(id)}" data-tog="${id}">${nm(id)}</button>`).join("")}</span>`;
   let h = "";
-  if (rev && !["choice", "ox"].includes(q.type)) h += `<div class="ans pop ${right(q).length > 22 ? "long" : ""}"><small>正解</small>${esc(right(q))}</div>`;
-  if (q.type === "choice" || (q.type === "multi" || q.type === "order") && p !== "reveal") {
-    h += `<div class="opts">${opts.map((o, i) => { const r = q.correct?.includes(i); return `<div class="opt ${rev ? (r ? "right" : "wrong") : ""}"><i>${MARK[i]}</i><span>${esc(o)}</span>${q.type === "choice" ? chips(a => a === i) : ""}</div>`; }).join("")}</div>`;
-  } else if (q.type === "ox") {
+  if (rev && !pickOne && right(q)) h += `<div class="ans pop ${right(q).length > 22 ? "long" : ""}"><small>正解</small>${esc(right(q))}</div>`;
+  if (rev && k === "match") h += `<div class="pairs done">${q.options.map((o, i) => `<div class="opt"><i>${MARK[i]}-${g.perm[qk()].findIndex(j => q.pairs[j] === q.pairs[i]) + 1}</i><span>${esc(o)} ― ${esc(q.pairs[i])}</span></div>`).join("")}</div>`;
+  if (rev && k === "major" && !best.length) h += `<div class="now">答えがばらばらでした</div>`;
+  if (p === "question" && q.type === "hint") h += `<ol class="hints">${q.hints.slice(0, g.stage + 1).map((x, i) => `<li class="${i === g.stage ? "pop" : ""}"><i>ヒント${i + 1}</i><span>${esc(x)}</span></li>`).join("")}</ol>`;
+  if (p === "question" && stages(q)) h += `<div class="now">今答えると <b>${worth(q, g.stage)}</b> 点</div>`;
+  if (p === "question" && k === "match") h += `<div class="pairs">${q.options.map((o, i) => `<div class="opt"><i>${MARK[i]}</i><span>${esc(o)}</span></div><div class="opt"><i>${i + 1}</i><span>${esc(shownPairs()[i])}</span></div>`).join("")}</div>`;
+  if (k === "choice" || k === "major" || (k === "multi" || k === "order") && p !== "reveal") {
+    h += `<div class="opts">${opts.map((o, i) => { const r = best.includes(i); return `<div class="opt ${rev ? (r ? "right" : "wrong") : ""}"><i>${MARK[i]}</i><span>${esc(o)}</span>${pickOne ? chips(a => a === i) : ""}</div>`; }).join("")}</div>`;
+  } else if (k === "ox") {
     h += `<div class="opts ox">${["o", "x"].map(o => `<div class="opt ${rev ? (q.answer === o ? "right" : "wrong") : ""}"><span>${o === "o" ? "○" : "×"}</span>${chips(a => a === o)}</div>`).join("")}</div>`;
-  } else if (q.type === "buzz" && !rev) {
+  } else if (k === "buzz" && !rev) {
     const c = buzzCur();
     h += c ? `<div class="turn pop">${esc(teams[c].name)}　答えをどうぞ！</div><div class="judge"><button class="chip ok" data-buzz="1">○ 正解にする</button><button class="chip" data-buzz="0">× まちがい → 次のチームへ</button></div>`
       : `<div class="turn">わかったらボタンを押してください！</div>`;
-  } else if (p === "question") h += `<div style="font-size:2.4rem">スマホで${q.type === "text" ? "文字" : "数字"}を入力してください</div>`;
-  if (p !== "question" && !["choice", "ox"].includes(q.type)) {
-    const l = q.type === "buzz" ? buzzOrder() : ids();
-    h += `<div class="tiles">${l.map(id => `<button class="tile ${cls(id)}" data-tog="${id}"><small>${esc(teams[id].name)}</small><b>${q.type === "buzz" ? (v[id] ? "正解" : "―") : esc(showAnswer(q.type, answers[id]?.v, opts, q.unit) || "回答なし")}</b></button>`).join("")}</div>`;
+  } else if (p === "question") h += `<div style="font-size:2.4rem">${{ text: "スマホで文字を入力してください", spot: "スマホに出ている写真の、答えの場所をタップしてください", draw: "スマホの画面に指で書いてください", match: "スマホで組み合わせを選んでください" }[k] || "スマホで数字を入力してください"}</div>`;
+  if (p !== "question" && !pickOne) {
+    const l = k === "buzz" ? buzzOrder() : ids();
+    h += `<div class="tiles">${l.map(id => `<button class="tile ${cls(id)}" data-tog="${id}"><small>${nm(id)}</small>${k === "draw" && answers[id] ? inkSvg(answers[id].v) : `<b>${k === "buzz" ? (v[id] ? "正解" : "―") : esc(showAnswer(k, answers[id]?.v, opts, q.unit) || "回答なし")}</b>`}</button>`).join("")}</div>`;
   }
   if (rev && q.note) h += `<p class="note">${esc(q.note)}</p>`;
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
 
-  if (p === "question") strip.innerHTML = q.type === "buzz"
+  if ($("#spot")) { // 正解の範囲は発表のときだけ出す
+    const ar = Number(q.ar) || .75, pins = p === "question" ? "" : ids().filter(id => answers[id]).map(id => {
+      const [x, y] = answers[id].v.map(Number), X = 1000 * x, Y = 1000 * y * ar, r = X > 700;
+      return `<g><circle cx="${X}" cy="${Y}" r="11" fill="${rev && !v[id] ? "#8a9a93" : "#ff5a4d"}" stroke="#fff" stroke-width="4"/><text x="${X + (r ? -18 : 18)}" y="${Y + 9}" text-anchor="${r ? "end" : "start"}" font-size="27" font-weight="900" fill="#fff" stroke="#18372d" stroke-width="7" paint-order="stroke">${esc(teams[id].name)}</text></g>`;
+    }).join("");
+    const s = spotSvg(q.img, ar, (rev && q.area ? `<circle class="pop" cx="${1000 * q.area.x}" cy="${1000 * q.area.y * ar}" r="${1000 * q.area.r}" fill="#ffdc6b40" stroke="#ffdc6b" stroke-width="9"/>` : "") + pins);
+    if ($("#spot").dataset.h !== pins + rev) { $("#spot").dataset.h = pins + rev; $("#spot").innerHTML = s; }
+  }
+
+  if (p === "question") strip.innerHTML = k === "buzz"
     ? buzzOrder().map((id, i) => `<span class="tag ${g.marks[qk()]?.[id] === false ? "" : "in"}">${i + 1}. ${esc(teams[id].name)}${g.marks[qk()]?.[id] === false ? " ×" : ""}</span>`).join("")
     : ids().map(id => `<span class="tag ${answers[id] ? "in" : ""}">${esc(teams[id].name)}${answers[id] ? " 済" : ""}</span>`).join("");
   else if (rev) {
-    const w = ids().filter(id => v[id]);
-    strip.innerHTML = w.length ? w.map(id => `<span class="tag in pop">${esc(teams[id].name)} +${q.points}</span>`).join("") : `<span>正解チームなし</span>`;
+    const pt = g.points[qk()] || {}, w = ids().filter(id => v[id]), lose = ids().filter(id => pt[id] < 0);
+    strip.innerHTML = (w.length ? w.map(id => `<span class="tag in pop">${esc(teams[id].name)} +${pt[id] || 0}</span>`).join("") : `<span>${k === "major" ? "得点チームなし" : "正解チームなし"}</span>`)
+      + lose.map(id => `<span class="tag lose">${esc(teams[id].name)} −${-pt[id]}</span>`).join("");
   } else {
     const no = ids().filter(id => !answers[id]);
-    strip.innerHTML = ["choice", "ox"].includes(q.type) && no.length ? `<span style="color:var(--dim)">回答なし：${no.map(id => esc(teams[id].name)).join("、")}</span>` : "";
+    strip.innerHTML = pickOne && no.length ? `<span style="color:var(--dim)">回答なし：${no.map(id => esc(teams[id].name)).join("、")}</span>` : "";
   }
 }
 // 入りきらないときは、収まるまで少しずつ縮める
@@ -357,7 +471,7 @@ function bar() {
   const p = g.phase, last = g.idx + 1 >= quiz.length, n = ids().length, a = ids().filter(id => answers[id]).length;
   $("#next").textContent = {
     lobby: n ? `この${n}チームでスタート` : "参加を待っています",
-    question: Q()?.type === "buzz" ? "正解を表示" : "回答を締め切る", closed: "正解を発表",
+    question: Q() && isBuzz() ? "正解を表示" : "回答を締め切る", closed: "正解を発表",
     reveal: last ? "最終結果へ" : "次の問題へ", ranking: last ? "最終結果へ" : "次の問題へ",
     final: g.step < finalSteps() ? "次の順位を発表" : "おしまい",
   }[p];
@@ -365,16 +479,22 @@ function bar() {
   $("#back").disabled = p === "lobby";
   $("#rankb").hidden = !["reveal", "ranking"].includes(p);
   $("#edit").hidden = p !== "lobby";
-  $("#hint").textContent = p === "question" && Q().type !== "buzz" ? (a === n ? "全チーム回答済み" : `回答 ${a} / ${n}`) : p === "closed" || p === "reveal" ? "チーム名を押すと正誤を変更" : "";
+  const q = Q(), play = p === "question" || p === "closed" || p === "reveal";
+  $("#play").hidden = !(play && q?.audio && q.type === "audio");
+  $("#play").textContent = player.paused ? "▶ 音を流す" : "■ 止める";
+  $("#more").hidden = !(p === "question" && q && g.stage < stages(q) - 1);
+  $("#more").textContent = q?.type === "hint" ? "次のヒント" : "もっと見せる";
+  $("#hint").textContent = p === "question" && !isBuzz() ? (a === n ? "全チーム回答済み" : `回答 ${a} / ${n}`) : play && kind(q) === "draw" ? "正解にする絵を押して○を付ける" : p === "closed" || p === "reveal" ? "チーム名を押すと正誤を変更" : "";
 }
 
 setInterval(() => {
   const el = $("#timer"); if (!el) return;
-  if (g.phase !== "question" || !g.endsAt || (Q().type === "buzz" && buzzCur())) { el.textContent = ""; return; }
+  if (g.phase !== "question" || !g.endsAt) { el.textContent = ""; return; }
   const s = Math.max(0, Math.ceil((g.endsAt - Date.now()) / 1000));
+  if (stages(Q()) && g.total) setStage(Math.min(stages(Q()) - 1, Math.floor((g.total - (g.endsAt - Date.now())) / g.total * stages(Q()))));
   el.textContent = s; el.classList.toggle("hurry", s <= 5);
   if (s <= 5 && s > 0 && s !== lastTick) { lastTick = s; SE.tick(); }
-  if (s === 0) { if (Q().type === "buzz") g.endsAt = 0; else closeAnswers(); }
+  if (s === 0) { if (isBuzz()) g.endsAt = 0; else closeAnswers(); }
 }, 150);
 
 // ---- 操作 ----
@@ -392,7 +512,13 @@ stage.addEventListener("click", e => {
 $("#next").onclick = next;
 $("#back").onclick = back;
 $("#rankb").onclick = () => go(g.phase === "ranking" ? "reveal" : "ranking");
-$("#qrb").onclick = () => { $("#modal").innerHTML = `<div>${qrSvg()}<p>スマホのカメラで読み取って参加</p></div>`; $("#modal").hidden = false; };
+$("#qrb").onclick = () => {
+  $("#modal").innerHTML = `<div>${qrSvg()}<p>スマホのカメラで読み取って参加</p>${g.phase === "lobby" ? "" : `<p class="note">${locked() ? "新しいチームの受付は終わっています。参加済みのチームは、同じ名前で戻れます。" : "新しいチームも参加できます。"}</p><div class="judge" style="justify-content:center"><button class="chip" id="late">${locked() ? "新しいチームを受け付ける" : "受付を終わる"}</button></div>`}</div>`;
+  $("#modal").hidden = false;
+  if ($("#late")) $("#late").onclick = e => { e.stopPropagation(); g.late = !g.late; publish(); $("#qrb").onclick(); };
+};
+$("#play").onclick = () => playAudio();
+$("#more").onclick = () => setStage(g.stage + 1);
 $("#modal").onclick = () => $("#modal").hidden = true;
 $("#snd").onclick = e => { sound = !sound; e.target.textContent = sound ? "音 ON" : "音 OFF"; };
 $("#full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -408,13 +534,18 @@ addEventListener("keydown", e => {
     if (["Enter", " "].includes(e.key) && e.target.closest("button,a")) return; // 押したボタン自身に任せる
     e.preventDefault(); next();
   } else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); back(); }
+  else if (e.key === "ArrowDown") { e.preventDefault(); if (!$("#more").hidden) setStage(g.stage + 1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); if (!$("#play").hidden) playAudio(); }
 });
 document.addEventListener("click", e => e.target.closest("#bar button")?.blur());
 
-(g.phase === "lobby" ? refresh() : loadQuiz().then(q => { quiz = q; })).then(() => {
+loadQuiz().then(async q => {
+  quiz = tidy(q);
+  if (!quiz.length) await refresh();
   if (!quiz.length) { stage.innerHTML = `<h1>問題がまだありません</h1><a href="edit.html" style="color:inherit">問題を作る</a>`; $("#bar").hidden = true; return; }
-  if (g.idx >= quiz.length || (Q().type === "order" && g.phase !== "lobby" && g.perm[qk()]?.length !== Q().options.length)) g = newGame();
+  if (g.idx >= quiz.length || (["order", "match"].includes(Q().type) && g.phase !== "lobby" && g.perm[qk()]?.length !== Q().options.length)) g = newGame();
   watch(); watchAnswers(); publish(); render();
+  if (g.phase === "lobby") { await refresh(); if (g.phase === "lobby") { stageKey = ""; render(); } } // 共有中なら最新に入れ替える
 });
 </script>
 </body>

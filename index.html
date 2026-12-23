@@ -40,6 +40,16 @@ button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:tran
 .mark{font-size:170px;line-height:1;font-weight:900;color:var(--red)}.mark.x{color:var(--blue)}
 .big{font-size:44px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
 .mine{padding:12px;border-block:1px solid var(--line);font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.spot,.ink{display:block;width:100%;touch-action:none;border:2px solid var(--ink);border-radius:8px;background:#fff}
+.spot{touch-action:manipulation;cursor:crosshair}
+.tools{display:flex;gap:8px;align-items:center}.tools button{min-height:46px;padding:4px 12px;border:2px solid var(--line);border-radius:8px;background:#fff;font-size:15px;font-weight:700}
+.tools .pen{width:46px;padding:0;border-radius:50%}.tools .pen.on{outline:3px solid var(--ink);outline-offset:2px}.tools .sp{margin-left:auto}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}.pairs .opt{padding:8px;gap:8px;font-size:16px;min-height:56px}.pairs .opt i{width:32px;height:32px}
+.pairs .act{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.bet{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff6d9;border-radius:8px;font-weight:700}.bet b{flex:1;text-align:center;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+.bet button{min-width:46px;min-height:46px;border:2px solid var(--ink);border-radius:8px;background:#fff;font-weight:900}
+.hints{margin:0;padding:0 0 0 1.4em;display:grid;gap:4px;font-weight:700}
+.now{font-weight:700;color:var(--red)}
 </style>
 </head>
 <body>
@@ -53,7 +63,7 @@ button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:tran
 const app = $("#app");
 const room = (new URLSearchParams(location.search).get("r") || "").toLowerCase();
 const base = `rooms/${room}`, SAVE = `quiz-me-${room}`;
-let me = store.get(SAVE), team = null, state = null, mine = null, draft = null;
+let me = store.get(SAVE), team = null, state = null, mine = null, draft = null, bet = null, active = null, pen = 0, pic = {};
 let key = "", offTeam = null, offAns = null, ansPath = "", sendError = "";
 
 if (!/^[a-z0-9]{6}$/.test(room)) {
@@ -87,7 +97,7 @@ function watchTeam() {
 function watchAnswer() {
   const p = state?.open && me ? `${base}/answers/${state.open}/${me}` : "";
   if (p === ansPath || (!p && state?.phase !== "lobby" && state?.phase !== "ranking")) return;
-  offAns?.(); offAns = null; ansPath = p; mine = null; draft = null; sendError = "";
+  offAns?.(); offAns = null; ansPath = p; mine = null; draft = null; bet = null; active = null; sendError = "";
   if (p) offAns = db.on(p, a => { mine = a; if (!a) draft = null; key = ""; update(); });
 }
 
@@ -97,16 +107,22 @@ async function join(name) {
   const teams = await db.get(`${base}/teams`) || {};
   const hit = Object.entries(teams).find(([, t]) => norm(t.name) === norm(name) || t.name === name);
   if (hit && hit[1].online) return "その名前はもう使われています。別の名前にしてください。";
+  if (!hit && state?.locked) return "新しいチームの受付は終わりました。参加済みのチームは、同じ名前を入れてください。";
   me = hit ? hit[0] : "t" + randomId(8); // 同じ名前で切断中なら、そのチームに復帰
   if (!hit) await db.set(`${base}/teams/${me}`, { name, joined: db.now, online: true });
   store.set(SAVE, me);
   navigator.wakeLock?.request("screen").catch(() => { });
   watchTeam();
 }
+const betMax = () => Math.max(state.scores?.[me] || 0, Number(state.q.points) || 0);
+const betNow = () => Math.min(betMax(), bet ?? mine?.b ?? (Number(state.q.points) || 0));
 async function send(v) {
   try {
     sendError = "";
-    await db.set(ansPath, { v, t: db.now });
+    const a = { v, t: db.now };
+    if (state.stage !== undefined) { if (same(v, mine?.v)) return; a.s = state.stage; } // 同じ答えの送り直しで点を下げない
+    if (state.q.bet) a.b = betNow();
+    await db.set(ansPath, a);
     navigator.vibrate?.(30);
   } catch { sendError = "締め切り後のため、送れませんでした。"; key = ""; update(); }
 }
@@ -123,18 +139,24 @@ function update() {
     $("#hname").textContent = team.name;
     $("#hscore").textContent = state.phase === "lobby" || state.phase === "final" ? "" : `${state.scores?.[me] || 0} 点`;
   }
-  const k = JSON.stringify([!!team, state.phase, state.open, state.result, state.buzz, state.done, mine?.v]);
+  live();
+  const k = JSON.stringify([!!team, !team && state.locked, state.phase, state.open, state.result, state.buzz, state.done, mine?.v]);
   if (k === key) return; // 入力中の画面を作り直さない
   key = k;
   render();
 }
 
+// 入力中の画面を作り直さずに、ヒントと点数だけを更新する
+function live() {
+  if ($("#now")) $("#now").textContent = `今答えると ${state.worth} 点`;
+  if ($("#hints") && state.hints) $("#hints").innerHTML = state.hints.map(h => `<li>${esc(h)}</li>`).join("");
+}
 function render() {
   const mid = h => { app.className = "mid"; app.innerHTML = h; };
   if (!team) {
     app.className = "mid";
     app.innerHTML = `<form style="display:contents"><h1>チーム名を決めて参加</h1>
-      <p class="sub">チームで1台、代表の方のスマホだけ参加してください。</p>
+      <p class="sub">${state.locked ? "新しいチームの受付は終わりました。参加済みのチームは、同じ名前で戻れます。" : "チームで1台、代表の方のスマホだけ参加してください。"}</p>
       <input id="n" maxlength="12" aria-label="チーム名" placeholder="チーム名（12文字まで）" autocomplete="off">
       <p class="err" role="alert" hidden></p><button class="go">参加する</button>
       <p class="sub">スマホを替えた・閉じてしまったときは、同じチーム名で入り直せます。</p></form>`;
@@ -150,11 +172,11 @@ function render() {
   const p = state.phase, q = state.q, my = q ? showAnswer(q.type, mine?.v, q.options, q.unit) : "";
   if (p === "lobby") return mid(`<h1>参加できました！</h1><p>はじまるまで、このまま待ってください。</p>`);
   if (p === "question") return question(q);
-  if (p === "closed") return mid(`<h1>回答を締め切りました</h1>${my ? `<p class="mine">${esc(my)}</p>` : q.type === "buzz" ? "" : `<p>今回は回答なしでした。</p>`}<p>テレビを見てください。</p>`);
+  if (p === "closed") return mid(`<h1>回答を締め切りました</h1>${q.type === "draw" && mine ? inkSvg(mine.v) : my ? `<p class="mine">${esc(my)}</p>` : q.type === "buzz" ? "" : `<p>今回は回答なしでした。</p>`}<p>テレビを見てください。</p>`);
   if (p === "reveal") {
-    const ok = !!state.result?.ok?.[me];
+    const ok = !!state.result?.ok?.[me], pt = state.result?.pts?.[me] || 0;
     return mid(`<p class="mark ${ok ? "" : "x"}" aria-label="${ok ? "正解" : "不正解"}">${ok ? "○" : "×"}</p>
-      <p class="big">${ok ? `+${state.result.points} 点` : "ざんねん"}</p>${my ? `<p class="mine">${esc(my)}</p>` : ""}`);
+      <p class="big">${ok ? `+${pt} 点` : pt < 0 ? `−${-pt} 点` : q.type === "major" ? "多数派ではありませんでした" : "ざんねん"}</p>${my ? `<p class="mine">${esc(my)}</p>` : ""}`);
   }
   if (p === "ranking") return mid(`<p>ただいま</p><p class="big">${state.ranks?.[me] || "-"} 位</p><p class="big">${state.scores?.[me] || 0} 点</p>`);
   if (p === "final") return mid(state.done
@@ -165,13 +187,29 @@ function render() {
 function question(q) {
   app.className = "";
   const v = draft ?? mine?.v;
-  const head = `<p class="sub">第${state.no}問・${q.points}点${q.photo ? "・写真はテレビを見てください" : ""}</p><h2>${esc(q.text)}</h2>`;
-  const foot = done => sendError ? `<p class="err" role="alert">${sendError}</p>` : mine ? `<p class="ok" role="status">送信しました。${done || "締め切りまで変更できます。"}</p>` : "";
+  const head = `<p class="sub">第${state.no}問・${state.stage !== undefined ? "最高" : ""}${q.points}点${q.sub === "audio" ? "・音はテレビから流れます" : q.photo && q.type !== "spot" ? "・写真はテレビを見てください" : ""}</p><h2>${esc(q.text)}</h2>`
+    + (state.hints ? `<ol class="hints" id="hints"></ol>` : "") + (state.stage !== undefined ? `<p class="now" id="now"></p>` : "")
+    + (q.bet ? `<div class="bet"><span>賭ける点</span><button type="button" data-b="-10" aria-label="10点減らす">−</button><b id="bet">${betNow()}</b><button type="button" data-b="10" aria-label="10点増やす">＋</button><button type="button" data-b="all">全部</button></div>` : "");
+  drawQuestion(q, v, head);
+  live();
+  app.querySelectorAll("[data-b]").forEach(b => {
+    if (q.type === "buzz" && mine) return b.disabled = true;
+    b.onclick = () => {
+      bet = b.dataset.b === "all" ? betMax() : Math.max(0, Math.min(betMax(), betNow() + Number(b.dataset.b)));
+      $("#bet").textContent = bet;
+      clearTimeout(betTimer);
+      if (mine) betTimer = setTimeout(() => state.open && mine && send(mine.v), 500); // 回答済みなら賭け点も送り直す
+    };
+  });
+}
+let betTimer;
+function drawQuestion(q, v, head) {
+  const foot = done => sendError ? `<p class="err" role="alert">${sendError}</p>` : mine ? `<p class="ok" role="status">送信しました。${done || (state.stage !== undefined ? "答えを変えると、変えたときの点数になります。" : "締め切りまで変更できます。")}</p>` : "";
   const opt = (i, on, mark) => `<button class="opt ${on ? "on" : ""}" data-i="${i}" aria-pressed="${on}"><i>${mark}</i><span>${esc(q.options[i])}</span></button>`;
   const tap = f => app.querySelectorAll("[data-i]").forEach(b => b.onclick = () => f(b.dataset.i));
   const again = () => question(q);
 
-  if (q.type === "choice") {
+  if (q.type === "choice" || q.type === "major") {
     app.innerHTML = head + `<div class="opts">${q.options.map((_, i) => opt(i, v === i, MARK[i])).join("")}</div>` + foot();
     tap(i => send(+i));
   } else if (q.type === "ox") {
@@ -184,6 +222,67 @@ function question(q) {
       <button class="go" ${full && !same(sel, mine?.v) ? "" : "disabled"}>${mine ? "変更を送る" : "回答する"}</button>` + foot();
     tap(i => { i = +i; draft = sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i]; again(); });
     $(".go").onclick = () => send(sel);
+  } else if (q.type === "match") {
+    const n = q.options.length, sel = v ? [...v] : Array(n).fill(null), full = sel.every(x => x !== null);
+    if (active === null || active >= n) active = Math.max(0, sel.indexOf(null));
+    app.innerHTML = head + `<p class="sub">左を選んでから、合うものを右から選んでください。</p>
+      <div class="pairs">${q.options.map((o, i) => `<button class="opt ${sel[i] !== null ? "on" : ""} ${active === i ? "act" : ""}" data-l="${i}" aria-pressed="${active === i}"><i>${sel[i] !== null ? sel[i] + 1 : ""}</i><span>${esc(o)}</span></button>
+        <button class="opt ${sel.includes(i) ? "on" : ""}" data-i="${i}"><i>${i + 1}</i><span>${esc(q.pairs[i])}</span></button>`).join("")}</div>
+      <button class="go" ${full && !same(sel, mine?.v) ? "" : "disabled"}>${mine ? "変更を送る" : "回答する"}</button>` + foot();
+    app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { active = +b.dataset.l; again(); });
+    tap(j => {
+      draft = sel.map(x => x === +j ? null : x); draft[active] = +j;
+      const next = draft.indexOf(null); if (next >= 0) active = next;
+      again();
+    });
+    $(".go").onclick = () => send(sel);
+  } else if (q.type === "spot") {
+    const src = pic[state.open];
+    if (!src) {
+      const at = state.open;
+      app.innerHTML = head + `<p class="sub">写真を読み込んでいます…</p>`;
+      db.get(`${base}/pic/${at}`).then(p => { if (p && okMedia("img", p)) { pic = { [at]: p }; if (state.open === at) again(); } else throw 0; })
+        .catch(() => { if (state.open === at) app.innerHTML = head + `<p class="err" role="alert">写真を読み込めませんでした。ページを開き直してください。</p>`; });
+      return;
+    }
+    app.innerHTML = head + `<p class="sub">答えの場所をタップしてください。</p>${spotSvg(src, q.ar, v ? `<circle cx="${1000 * v[0]}" cy="${1000 * v[1] * q.ar}" r="34" fill="#d5382f66" stroke="#d5382f" stroke-width="9"/><circle cx="${1000 * v[0]}" cy="${1000 * v[1] * q.ar}" r="6" fill="#fff"/>` : "")}
+      <button class="go" ${v && !same(v, mine?.v) ? "" : "disabled"}>${mine ? "変更を送る" : "ここに決める"}</button>` + foot();
+    $(".spot").onclick = e => {
+      const b = $(".spot").getBoundingClientRect(), f = x => +Math.max(0, Math.min(1, x)).toFixed(4);
+      draft = [f((e.clientX - b.left - 2) / (b.width - 4)), f((e.clientY - b.top - 2) / (b.height - 4))]; again();
+    };
+    $(".go").onclick = () => send(v);
+  } else if (q.type === "draw") {
+    app.innerHTML = head + `${inkSvg(v, `role="img" aria-label="手書きの場所"`)}
+      <div class="tools">${INK.map((c, i) => `<button type="button" class="pen ${pen === i ? "on" : ""}" data-pen="${i}" style="background:${c}" aria-label="${["黒", "赤", "青"][i]}のペン" aria-pressed="${pen === i}"></button>`).join("")}<button type="button" class="sp" id="undo">1つ戻す</button><button type="button" id="wipe">全部消す</button></div>
+      <button class="go">${mine ? "描き直しを送る" : "この絵を送る"}</button><p class="err" role="alert" hidden></p><div id="sent">${foot()}</div>`;
+    const svg = $(".ink"), layer = $("g", svg), sync = () => { $(".go").disabled = !draft && !v || (draft ?? v) === mine?.v || draft === ""; };
+    let pts = null, line;
+    const at = e => { const b = svg.getBoundingClientRect(); return [Math.round(1000 * (e.clientX - b.left - 2) / (b.width - 4)), Math.round(750 * (e.clientY - b.top - 2) / (b.height - 4))].map((x, i) => Math.max(0, Math.min(i ? 750 : 1000, x))); };
+    svg.onpointerdown = e => {
+      if (pts || (draft ?? v ?? "").length > 50000) return;
+      try { svg.setPointerCapture(e.pointerId); } catch { }
+      pts = [at(e)]; pts.id = e.pointerId;
+      line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      line.setAttribute("stroke", INK[pen]); layer.append(line);
+      line.setAttribute("points", `${pts[0]} ${pts[0]}`);
+    };
+    svg.onpointermove = e => {
+      if (!pts || e.pointerId !== pts.id) return;
+      const p = at(e), l = pts.at(-1);
+      if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 6 || pts.length > 1500) return;
+      pts.push(p); line.setAttribute("points", pts.join(" "));
+    };
+    svg.onpointerup = svg.onpointercancel = e => {
+      if (!pts || e.pointerId !== pts.id) return;
+      draft = [draft ?? mine?.v, `${pen}:${pts.join(" ")}`].filter(Boolean).join("|"); pts = null; sync();
+    };
+    const set = d => { draft = d; layer.innerHTML = inkPaths(d); sync(); };
+    $("#undo").onclick = () => set((draft ?? mine?.v ?? "").split("|").slice(0, -1).join("|"));
+    $("#wipe").onclick = () => set("");
+    app.querySelectorAll("[data-pen]").forEach(b => b.onclick = () => { pen = +b.dataset.pen; app.querySelectorAll("[data-pen]").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); });
+    $(".go").onclick = () => send(draft ?? v);
+    sync();
   } else if (q.type === "buzz") {
     const b = state.buzz || {}, out = b.out?.[me], turn = b.cur === me;
     app.innerHTML = head + `<button class="buzz" ${mine ? "disabled" : ""}>${turn ? "回答権<br>獲得！" : out ? "×" : mine ? "押した！" : "押す！"}</button>
