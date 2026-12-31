@@ -19,6 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #bar button{height:2.7rem;padding:0 1.1rem;border:0;border-radius:.4rem;background:#c99a6c;white-space:nowrap}
 #bar button:hover{background:#dcb189}
 #bar #next{background:var(--chalk);font-weight:900;padding:0 1.8rem;margin-left:auto}
+#bar #rankb{margin-left:auto;background:#ffdc6b;font-weight:900;padding:0 1.6rem}#bar #rankb:hover{background:#ffe693}#bar #rankb:not([hidden])+#next{margin-left:0}
 #bar #next:hover{background:#fff}
 #bar button:disabled{opacity:.45;cursor:default}
 #hint{font-size:1.05rem}
@@ -119,8 +120,8 @@ h1{font-size:5rem;line-height:1.2;font-weight:900;margin:0}
 <div id="stage"></div>
 <div id="fx" hidden></div>
 <div id="bar">
-  <button id="back">← 戻る</button><button id="rankb">順位</button><button id="qrb">QR</button><button id="snd">音 ON</button><button id="fxb"></button><button id="full">全画面</button><button id="reset">最初から</button><a id="edit" href="edit.html" style="color:inherit">問題を編集</a>
-  <button id="play" hidden></button><button id="more" hidden></button><span id="hint"></span><button id="next"></button>
+  <button id="back">← 戻る</button><button id="qrb">QR</button><button id="snd">音 ON</button><button id="fxb"></button><button id="full">全画面</button><button id="reset">最初から</button><a id="edit" href="edit.html" style="color:inherit">問題を編集</a>
+  <button id="play" hidden></button><button id="more" hidden></button><span id="hint"></span><button id="rankb"></button><button id="next"></button>
 </div>
 <div id="modal" hidden></div>
 <script src="config.js"></script>
@@ -504,6 +505,7 @@ function bar() {
   }[p];
   $("#next").disabled = p === "lobby" && !n || p === "final" && g.step >= finalEnd();
   $("#back").disabled = p === "lobby" || busy;
+  $("#rankb").textContent = p === "ranking" ? "正解に戻る" : "順位を見る";
   $("#rankb").hidden = !["reveal", "ranking"].includes(p) || isLast(); // 最終問題のあとは、結果発表まで順位を見せない
   $("#edit").hidden = p !== "lobby";
   const q = Q(), play = p === "question" || p === "closed" || p === "reveal";
