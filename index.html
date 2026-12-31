@@ -50,6 +50,9 @@ button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:tran
 .bet button{min-width:46px;min-height:46px;border:2px solid var(--ink);border-radius:8px;background:#fff;font-weight:900}
 .hints{margin:0;padding:0 0 0 1.4em;display:grid;gap:4px;font-weight:700}
 .now{font-weight:700;color:var(--red)}
+.glow{animation:gl .7s 2}@keyframes gl{50%{background:#ffdf7a}}
+.shake{animation:sk .4s}@keyframes sk{25%{transform:translateX(-10px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+@media (prefers-reduced-motion:reduce){.glow,.shake{animation:none}}
 </style>
 </head>
 <body>
@@ -137,10 +140,10 @@ function update() {
   $("header").hidden = !team;
   if (team) {
     $("#hname").textContent = team.name;
-    $("#hscore").textContent = state.phase === "lobby" || state.phase === "final" ? "" : `${state.scores?.[me] || 0} 点`;
+    $("#hscore").textContent = state.hide ? "？？？ 点" : state.phase === "lobby" || state.phase === "final" ? "" : `${state.scores?.[me] || 0} 点`;
   }
   live();
-  const k = JSON.stringify([!!team, !team && state.locked, state.phase, state.open, state.result, state.buzz, state.done, mine?.v]);
+  const k = JSON.stringify([!!team, !team && state.locked, state.phase, state.cue, state.hide, state.open, state.result, state.buzz, state.done, mine?.v]);
   if (k === key) return; // 入力中の画面を作り直さない
   key = k;
   render();
@@ -170,14 +173,20 @@ function render() {
     return;
   }
   const p = state.phase, q = state.q, my = q ? showAnswer(q.type, mine?.v, q.options, q.unit) : "";
+  if (state.cue === "start") return mid(`<h1>まもなくスタート！</h1><p>テレビを見てください。</p>`);
+  if (state.cue === "last") return mid(`<h1>テレビを見てください</h1>`);
   if (p === "lobby") return mid(`<h1>参加できました！</h1><p>はじまるまで、このまま待ってください。</p>`);
   if (p === "question") return question(q);
   if (p === "closed") return mid(`<h1>回答を締め切りました</h1>${q.type === "draw" && mine ? inkSvg(mine.v) : my ? `<p class="mine">${esc(my)}</p>` : q.type === "buzz" ? "" : `<p>今回は回答なしでした。</p>`}<p>テレビを見てください。</p>`);
   if (p === "reveal") {
     const ok = !!state.result?.ok?.[me], pt = state.result?.pts?.[me] || 0;
-    return mid(`<p class="mark ${ok ? "" : "x"}" aria-label="${ok ? "正解" : "不正解"}">${ok ? "○" : "×"}</p>
+    navigator.vibrate?.(ok ? [60, 60, 60] : 40);
+    mid(`<p class="mark ${ok ? "" : "x"}" aria-label="${ok ? "正解" : "不正解"}">${ok ? "○" : "×"}</p>
       <p class="big">${ok ? `+${pt} 点` : pt < 0 ? `−${-pt} 点` : q.type === "major" ? "多数派ではありませんでした" : "ざんねん"}</p>${my ? `<p class="mine">${esc(my)}</p>` : ""}`);
+    app.classList.add(ok ? "glow" : "shake");
+    return;
   }
+  if (p === "ranking" && state.hide) return mid(`<h1>テレビを見てください</h1>`);
   if (p === "ranking") return mid(`<p>ただいま</p><p class="big">${state.ranks?.[me] || "-"} 位</p><p class="big">${state.scores?.[me] || 0} 点</p>`);
   if (p === "final") return mid(state.done
     ? `<p>最終結果</p><p class="big" style="font-size:72px">${state.ranks?.[me] || "-"} 位</p><p class="big">${state.scores?.[me] || 0} 点</p><p>おつかれさまでした！</p>`

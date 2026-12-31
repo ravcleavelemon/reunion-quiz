@@ -1,0 +1,73 @@
+/* テレビ画面の演出。普段は黒板、最終問題から結果発表までは舞台（body.show） */
+.big{font-family:"Dela Gothic One","Zen Maru Gothic",sans-serif;font-weight:400;line-height:1.1;color:#ffd778}
+.ck,.qt,.lobby h1{font-family:"Klee One","Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDPGothic",sans-serif;font-weight:600;-webkit-mask-image:var(--grain);mask-image:var(--grain)}
+.ck i,.qt i{font-style:normal}
+.ck i,.qt.wr i{opacity:0;animation:wr .12s calc(var(--i)*var(--sp,65ms)) forwards}
+@keyframes wr{to{opacity:1}}
+/* 背景 */
+#bg,#fx{position:absolute;left:0;right:0;top:0;bottom:4.4rem;overflow:hidden}
+#bg{z-index:-1}#fx{z-index:5}#cf{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+body{position:relative;isolation:isolate}
+.bd{position:absolute;inset:0;background:radial-gradient(60rem 26rem at 24% 30%,#ffffff12,#0000),radial-gradient(50rem 20rem at 78% 68%,#ffffff0d,#0000),linear-gradient(#24503f,#1b4032);box-shadow:inset 0 .6rem 2rem #0005}
+.mid{display:flex;align-items:center;justify-content:center;text-align:center}
+#bg .th{display:none}.show #bg .th{display:block}.show #bg .bd{display:none}
+.th{position:absolute;inset:0;background:radial-gradient(55rem 34rem at 50% 38%,#6b1426,#2a070e 75%)}
+.cur{position:absolute;top:0;bottom:0;width:50.5%;background:repeating-linear-gradient(90deg,#5c0a14 0,#a5162a 2.2rem,#c4233a 3rem,#7d0e1d 4.6rem,#5c0a14 5.6rem);transition:transform 1.8s cubic-bezier(.6,0,.2,1)}
+.cur.l{left:0;transform-origin:left}.cur.r{right:0;transform-origin:right}.open .cur{transform:scaleX(.115)}
+.val{position:absolute;left:0;right:0;top:0;height:4.6rem;background:radial-gradient(5.4rem 4.3rem at 50% 0,#c4233a 70%,#5c0a14 98%,#0000 100%) 50% 0/10rem 100%}
+.floor{position:absolute;left:0;right:0;bottom:0;height:6rem;background:linear-gradient(#6d3a20,#2e160b)}
+.beam{position:absolute;top:-4rem;left:50%;width:44rem;height:64rem;margin-left:-22rem;background:linear-gradient(#fff4d6b0,#fff4d626);clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);transform-origin:50% 0;transition:opacity .4s}
+#bg .beam{opacity:.45}.dim #bg .beam{opacity:0}.dim #stage{opacity:.55}
+#fx .beam{--a:16deg;animation:sw 5s ease-in-out infinite alternate}#fx .beam+.beam{--a:-16deg;animation-duration:6.4s}
+@keyframes sw{from{transform:rotate(var(--a))}to{transform:rotate(calc(var(--a)*-1))}}
+.st{position:absolute;inset:0 8rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2rem;text-align:center;text-shadow:0 .3rem 1rem #000a}
+.dark{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1.1s}.dark.on{opacity:1}
+.slam{animation:sl .5s cubic-bezier(.2,1.2,.4,1) both;animation-delay:var(--d,0ms)}
+@keyframes sl{from{opacity:0;transform:scale(2.6)}}
+.flash{position:absolute;inset:0;z-index:6;background:#fff;pointer-events:none;animation:fl .7s forwards}@keyframes fl{to{opacity:0}}
+/* 舞台のときの色と余白 */
+.show{--board:#2a070e;--deep:#5c0a14;--dim:#e3bfae;--yellow:#ffd778}
+.show #stage{padding:4.9rem 7.4rem 1.2rem}
+.show .qt{font-family:inherit;font-weight:900;-webkit-mask:none;mask:none;text-shadow:0 .2rem .8rem #000a}
+.show .opt{border-color:#ffd778;background:#2a070ecc}.show .opt.right{background:#ffd778;color:#5c0a14;border-color:#ffd778}.show .opt.right>i{color:#5c0a14}
+.show .opt.right .chip{background:#5c0a14;color:#fff}.show .tile{background:#2a070e99}.show .tile.ok{background:var(--yellow)}
+.show #timer.run{width:5.6rem;min-width:0;height:5.6rem;margin-block:-.7rem;display:grid;place-items:center;font-size:2.7rem;border-radius:50%;background:radial-gradient(circle,#1a0508 61%,#0000 63%),conic-gradient(var(--c,#ffd778) calc(var(--p,1)*1turn),#ffffff22 0)}
+.show #timer.hurry{--c:#ff4a3c;color:#fff}
+.hurry-on #bg::after{content:"";position:absolute;inset:0;border:1rem solid #ff3324;animation:pu .5s infinite alternate}@keyframes pu{from{opacity:.12}to{opacity:.8}}
+.tame .main,.tame #spot{animation:tm .16s infinite alternate}@keyframes tm{from{transform:translateX(-.12rem)}to{transform:translateX(.12rem)}}
+/* 花丸 */
+.maru{flex:none;overflow:visible;pointer-events:none}.maru path{fill:none;stroke:#ff4b3e;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1}
+.enter-r .maru path{stroke-dashoffset:1;animation:dr .8s ease-in-out forwards}.enter-r .maru path+path{animation-delay:.7s}@keyframes dr{to{stroke-dashoffset:0}}
+.show .maru path{stroke:#c4261b}
+.opt.right>i{outline:0;width:auto;height:auto;display:inline}
+.opt.right{overflow:visible}.opt.right>.maru{width:2.7em;height:2.7em;margin:-.5em -.1em -.5em -.45em}
+.ox .opt.right>.maru{position:absolute;left:.12em;top:.12em;width:.95em;height:.95em;margin:0}
+.ans .maru{align-self:center;width:1.7em;height:1.7em}
+.tile{position:relative}.tile>.maru{position:absolute;right:.3rem;top:.3rem;width:6rem;height:6rem}.many .tile>.maru{width:4.4rem;height:4.4rem}
+.strip .tag.win{border-color:#e2382c;background:#e2382c;color:#fff;border-radius:3rem;border-style:solid;font-weight:900}
+.enter-r .strip .tag{animation:in2 .45s cubic-bezier(.2,1.5,.5,1) both;animation-delay:calc(.9s + var(--i,0)*.12s)}
+.enter-q .opt,.enter-q .hints li{animation:in2 .45s cubic-bezier(.2,1.5,.5,1) both}
+.enter-q .opt:nth-child(2){animation-delay:.12s}.enter-q .opt:nth-child(3){animation-delay:.24s}.enter-q .opt:nth-child(4){animation-delay:.36s}.enter-q .opt:nth-child(n+5){animation-delay:.48s}
+@keyframes in2{from{opacity:0;transform:translateY(2rem) scale(.94)}}
+/* 順位表・表彰状 */
+.paper{position:relative;align-self:center;width:min(74rem,100%);flex:1;min-height:0;display:flex;flex-direction:column;background:linear-gradient(100deg,#fffdf5,#f3eedd);color:#2a2722;padding:1.6rem 4.4rem;box-shadow:.5rem .9rem 1.4rem #0007;rotate:-.5deg}
+.paper.in,.cert.in{animation:pin .6s cubic-bezier(.2,1.2,.5,1) both}@keyframes pin{from{transform:translateY(-60rem) rotate(4deg)}}
+.paper::before,.paper::after{content:"";position:absolute;top:.8rem;width:2.2rem;height:2.2rem;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9a90,#c4261b 60%);box-shadow:.2rem .3rem .4rem #0006}.paper::before{left:1rem}.paper::after{right:1rem}
+.paper h1{font:800 3.2rem/1.2 "Shippori Mincho","Hiragino Mincho ProN",serif;text-align:center}
+.paper .rank{gap:0}.paper .row{border-color:#b7ae99;border-width:.12rem;padding-block:.3rem}.paper .rank.few .row{font-size:2.9rem;padding-block:.55rem}
+.paper .rank:not(.few) .row{font-size:calc(1.9rem*var(--k,1));padding-block:calc(.3rem*var(--k,1))}
+.paper .row i{color:inherit;font-family:"Shippori Mincho","Hiragino Mincho ProN",serif}.paper .row span{overflow-wrap:anywhere}
+.paper .row.up{color:#b3221a;background:#fff3c9;position:relative;z-index:1}
+.cert{position:relative;align-self:center;width:62rem;flex:1;min-height:0;background:linear-gradient(120deg,#fffbee,#f4ead0);color:#2b231a;padding:3rem 4rem;box-shadow:.5rem .9rem 1.6rem #0008}
+.cert::before{content:"";position:absolute;inset:1rem;border:.5rem double #b8862b;outline:.15rem solid #b8862b;outline-offset:.4rem}
+.cert div{height:100%;writing-mode:vertical-rl;font:600 2.15rem/2 "Shippori Mincho","Hiragino Mincho ProN",serif;letter-spacing:.08em;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.cert p{margin:0}.cert .t{font-size:4.8rem;font-weight:800;letter-spacing:.5em;line-height:1.4;align-self:center}.cert .n{font-weight:800;line-height:1.6;align-self:flex-end;white-space:nowrap}
+.cert .by{align-self:flex-end;margin-inline-end:7.6rem}
+.seal{position:absolute;left:7.4rem;bottom:3.8rem;width:6.4rem;height:6.4rem;border:.45rem solid #c4261b;color:#c4261b;border-radius:.6rem;display:grid;place-items:center;font:800 2.5rem/1 "Shippori Mincho",serif;rotate:-5deg}
+/* 結果発表 */
+.podium{gap:1.2rem}.pod{display:grid;grid-template-columns:12rem 1fr 15rem;align-items:center;text-align:center;text-shadow:0 .3rem 1rem #000a}.pod b{margin:0}
+.pod.first{grid-template-columns:13rem 1fr 18rem;padding-block:1rem}.pod.first b,.pod.first em{font-size:5.6rem}.pod em{font-style:normal;font-variant-numeric:tabular-nums}.pod span{overflow-wrap:anywhere}
+/* 飛ばしたとき・演出オフ */
+.skip #fx *,.skip #stage *{animation-duration:1ms!important;animation-delay:0ms!important;transition-duration:1ms!important}
+.calm *,.calm *::after{animation:none!important;transition:none!important}.calm .flash{display:none}.calm .qt.wr i,.calm .ck i{opacity:1}
+@media (prefers-reduced-motion:reduce){#bg *,#fx *,#stage *,#bg::after{animation-duration:1ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
